@@ -27,6 +27,23 @@ html,body{height:100%;overflow:hidden;background:#2a1d14;color:#fff;font-family:
 #bk{right:112px;bottom:calc(26px + env(safe-area-inset-bottom,0px));width:66px;height:66px;font-size:.7rem}
 #bh{right:22px;bottom:calc(118px + env(safe-area-inset-bottom,0px));width:56px;height:56px;font-size:1.3rem}
 #hint{position:fixed;left:50%;top:26%;transform:translateX(-50%);z-index:5;padding:10px 16px;border-radius:16px;background:rgba(20,12,6,.65);font-size:.85rem;text-align:center;transition:opacity 1s;pointer-events:none}
+#wheel{position:fixed;left:calc(24px + env(safe-area-inset-left,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:5;width:min(34vh,170px);height:min(34vh,170px);border-radius:50%;background:rgba(20,12,6,.35);touch-action:none}
+#wring{width:100%;height:100%;display:block;pointer-events:none;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
+#pedals{position:fixed;right:calc(22px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:5;display:flex;align-items:flex-end;gap:14px}
+.pd{border:2px solid #ffb000;background:rgba(255,176,0,.16);color:#fff;font-weight:800;letter-spacing:.08em;border-radius:18px;touch-action:none}
+#gas{width:min(20vh,92px);height:min(36vh,150px)}
+#brk{width:min(17vh,80px);height:min(26vh,112px)}
+#side{display:flex;flex-direction:column;gap:10px;margin-right:4px}
+.sb{width:58px;height:58px;border-radius:50%;border:2px solid #ffb000;background:rgba(255,176,0,.15);color:#fff;font-weight:700;font-size:.7rem;touch-action:none}
+.pd.down,.sb.down{background:rgba(255,176,0,.65);transform:scale(.96)}
+#rot{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:#2a1d14;color:#f0cfa4;font-size:1.15rem;text-align:center;padding:24px}
+@media (orientation:portrait){#rot{display:flex}}
+#start{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(20,12,6,.72);text-align:center;color:#fff}
+#start b{font-size:1.5rem;letter-spacing:.2em;display:block;margin-bottom:8px}
+#start p{color:#f0cfa4;font-size:.9rem}
+#hud{padding:6px 12px}
+#spd{font-size:1.6rem}
+@media (max-height:460px){#hint{top:16%}}
 </style>
 </head>
 <body>
@@ -34,12 +51,12 @@ html,body{height:100%;overflow:hidden;background:#2a1d14;color:#fff;font-family:
 <div id="load">LOADING OFF-ROAD TRACK…</div>
 <div id="err">Couldn't load the 3D engine. Check your internet connection and reload.</div>
 <div id="hud"><div id="spd">0<small>km/h</small></div><div id="dst">0.00 km · best 0.00</div><div id="bst"><i id="bsb"></i></div></div>
-<div id="top"><a class="tb" href="v2.html">← V2</a><button class="tb on" id="lt" type="button">💡</button><button class="tb" id="pc" type="button">🎨</button><button class="tb" id="rs" type="button">↺</button><button class="tb" id="mu" type="button">🔊</button></div>
-<div id="hint">Push the stick up to drive · BOOST for speed<br>Hit the whoops for air 🏜️</div>
-<div class="pad" id="jl"><i></i></div>
-<button class="rb" id="bk" type="button">BRAKE</button>
-<button class="rb" id="bb" type="button">BOOST</button>
-<button class="rb" id="bh" type="button">📢</button>
+<div id="top"><a class="tb" href="v2.html">← V2</a><button class="tb on" id="lt" type="button">💡</button><button class="tb" id="pc" type="button">🎨</button><button class="tb" id="cm" type="button">🎥</button><button class="tb" id="rs" type="button">↺</button><button class="tb" id="mu" type="button">🔊</button></div>
+<div id="hint">Hold GAS · turn the wheel · drag the screen to look around 🏜️</div>
+<div id="wheel"><svg id="wring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#ffb000" stroke-width="8"/><circle cx="50" cy="50" r="44" fill="none" stroke="#1a110a" stroke-width="2.5"/><path d="M50 50 L50 10 M50 50 L13 67 M50 50 L87 67" stroke="#ffb000" stroke-width="7" stroke-linecap="round"/><circle cx="50" cy="50" r="9" fill="#ffb000"/><rect x="46" y="3" width="8" height="12" rx="2" fill="#fff"/></svg></div>
+<div id="pedals"><div id="side"><button class="sb" id="nit" type="button">BOOST</button><button class="sb" id="hb" type="button">HB</button><button class="sb" id="hn" type="button">📢</button></div><button class="pd" id="brk" type="button">BRAKE</button><button class="pd" id="gas" type="button">GAS</button></div>
+<div id="rot">Rotate your phone to landscape 📱↻</div>
+<div id="start"><div><b>PIXLO OFFROAD</b><p>Tap to start · landscape mode</p></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="document.getElementById('err').style.display='flex'"></script>
 <script>
 (function(){
@@ -275,27 +292,45 @@ function honk(){tone(300,300,.35,.06,'square');tone(375,375,.35,.05,'square')}
 var WORLD={x:cxz(0),z:0};
 var px=WORLD.x,pz=0,h=Math.atan2(cxd(0),1),vx=0,vz=0,py=H(px,pz),vy=0,pitch=0,roll=0,air=false,boostE=1,dist=0,best=0,fs=0,sf=0,sl_f=0,sl_l=0,shake=0,lightsOn=true,shift=0,gear=0,paintI=0;
 try{best=+localStorage.getItem('pxorbest')||0}catch(e){}
-var keys={},inp={x:0,y:0,b:0,k:0};
+var keys={},inp={x:0,y:0,b:0,k:0,g:0,hb:0};
 var PAINTS=[0xf1f3f4,0x4d5a34,0xc9a46a,0xb0302a,0x2a4b8d,0x1c1c1e];
 try{paintI=+localStorage.getItem('pxorpaint')||0}catch(e){}
 function setPaint(i){paintI=((i%PAINTS.length)+PAINTS.length)%PAINTS.length;MAT.paint.color.set(PAINTS[paintI]);try{localStorage.setItem('pxorpaint',String(paintI))}catch(e){}}
 setPaint(paintI);
 function setLights(on){lightsOn=on;beams.visible=on;MAT.fog.color.set(on?0xffe08a:0x6b6350);MAT.bar.color.set(on?0xeaf6ff:0x5a6068);MAT.head.color.set(on?0xfff6dd:0x888070);$('lt').classList.toggle('on',on)}
 setLights(true);
-function respawn(){px=cxz(pz);h=Math.atan2(cxd(pz),1);vx=vz=0;py=H(px,pz)+.5;vy=0;fs=0}
-addEventListener('keydown',function(e){var k=e.key.toLowerCase();keys[k]=1;audio();if(k=='r')respawn();if(k=='h')honk();if(k=='l')setLights(!lightsOn);if(['arrowup','arrowdown','arrowleft','arrowright',' '].indexOf(k)>-1)e.preventDefault()});
+function respawn(){px=cxz(pz);h=Math.atan2(cxd(pz),1);vx=vz=0;py=H(px,pz)+.5;vy=0;fs=0;camYaw=h;lookYaw=0;lookPitch=0}
+addEventListener('keydown',function(e){var k=e.key.toLowerCase();keys[k]=1;audio();if(k=='r')respawn();if(k=='h')honk();if(k=='l')setLights(!lightsOn);if(k=='c')cycleCam();if(['arrowup','arrowdown','arrowleft','arrowright',' '].indexOf(k)>-1)e.preventDefault()});
 addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=0});
+var wheelAng=0,wheelHeld=false,MAXA=105,camMode=0;
+function toast(t){var e=$('hint');e.innerHTML=t;e.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.opacity=0},1400)}
+function cycleCam(){camMode=(camMode+1)%3;toast('Camera: '+['Chase','Far chase','Hood cam'][camMode])}
+function updWheel(dt){if(!wheelHeld){wheelAng*=Math.exp(-dt*8);if(Math.abs(wheelAng)<.2)wheelAng=0}$('wring').style.transform='rotate('+wheelAng.toFixed(1)+'deg)'}
 (function(){
- var el=$('jl'),kn=el.firstChild,id=null,cx=0,cy=0,R=55;
- function upd(e){var dx=e.clientX-cx,dy=e.clientY-cy,m=Math.hypot(dx,dy);if(m>R){dx*=R/m;dy*=R/m}kn.style.transform='translate('+dx+'px,'+dy+'px)';inp.x=dx/R;inp.y=-dy/R}
- el.addEventListener('pointerdown',function(e){e.preventDefault();audio();id=e.pointerId;try{el.setPointerCapture(id)}catch(_){}var r=el.getBoundingClientRect();cx=r.left+r.width/2;cy=r.top+r.height/2;upd(e);$('hint').style.opacity=0});
- el.addEventListener('pointermove',function(e){if(e.pointerId==id)upd(e)});
- function end(e){if(e.pointerId==id){id=null;kn.style.transform='';inp.x=0;inp.y=0}}
+ var el=$('wheel'),id=null,al=0,cx=0,cy=0;
+ function ang(e){return Math.atan2(e.clientY-cy,e.clientX-cx)*180/Math.PI}
+ el.addEventListener('pointerdown',function(e){e.preventDefault();audio();id=e.pointerId;try{el.setPointerCapture(id)}catch(_){}var r=el.getBoundingClientRect();cx=r.left+r.width/2;cy=r.top+r.height/2;al=ang(e);wheelHeld=true;$('hint').style.opacity=0});
+ el.addEventListener('pointermove',function(e){if(e.pointerId!==id)return;var a=ang(e),d=a-al;d=((d+540)%360)-180;al=a;wheelAng=clamp(wheelAng+d,-MAXA,MAXA)});
+ function end(e){if(e.pointerId===id){id=null;wheelHeld=false}}
  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
 })();
-function hold(id,key){var el=$(id);el.addEventListener('pointerdown',function(e){e.preventDefault();audio();inp[key]=1});['pointerup','pointercancel','pointerleave'].forEach(function(ev){el.addEventListener(ev,function(){inp[key]=0})})}
-hold('bb','b');hold('bk','k');
-$('bh').addEventListener('pointerdown',function(e){e.preventDefault();audio();honk()});
+function holdBtn(id,key){var el=$(id);el.addEventListener('pointerdown',function(e){e.preventDefault();audio();try{el.setPointerCapture(e.pointerId)}catch(_){}inp[key]=1;el.classList.add('down');$('hint').style.opacity=0});['pointerup','pointercancel'].forEach(function(ev){el.addEventListener(ev,function(){inp[key]=0;el.classList.remove('down')})})}
+holdBtn('gas','g');holdBtn('brk','k');holdBtn('nit','b');holdBtn('hb','hb');
+$('hn').addEventListener('pointerdown',function(e){e.preventDefault();audio();honk()});
+$('cm').addEventListener('click',cycleCam);
+var lookYaw=0,lookPitch=0,lookIdle=0,lookHeld=false;
+(function(){
+ var id=null,lx=0,ly=0;
+ cv.addEventListener('pointerdown',function(e){if(id!==null)return;id=e.pointerId;lx=e.clientX;ly=e.clientY;lookHeld=true;lookIdle=0;try{cv.setPointerCapture(id)}catch(_){}});
+ cv.addEventListener('pointermove',function(e){if(e.pointerId!==id)return;lookYaw=clamp(lookYaw-(e.clientX-lx)*.006,-3.1,3.1);lookPitch=clamp(lookPitch+(e.clientY-ly)*.004,-.4,.9);lx=e.clientX;ly=e.clientY});
+ function end(e){if(e.pointerId===id){id=null;lookHeld=false;lookIdle=0}}
+ cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+})();
+$('start').addEventListener('pointerdown',function(e){
+ e.preventDefault();audio();this.style.display='none';
+ try{var el=document.documentElement,f=el.requestFullscreen||el.webkitRequestFullscreen,pr=f&&f.call(el);if(pr&&pr.catch)pr.catch(function(){})}catch(x){}
+ try{var q=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');if(q&&q.catch)q.catch(function(){})}catch(x){}
+});
 $('rs').addEventListener('click',respawn);
 $('lt').addEventListener('click',function(){setLights(!lightsOn)});
 $('pc').addEventListener('click',function(){setPaint(paintI+1)});
@@ -305,8 +340,10 @@ $('mu').addEventListener('click',function(){muted=!muted;this.textContent=muted?
 var GX=[WX,-WX,WX,-WX],GZ=[WZ,WZ,-WZ,-WZ],gH=[0,0,0,0],gAvg=py;
 function step(dt){
  var kx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),ky=(keys.arrowup||keys.w?1:0)-(keys.arrowdown||keys.s?1:0);
- var st=kx||inp.x,thr=ky||inp.y;if(Math.abs(st)<.1)st=0;if(Math.abs(thr)<.1)thr=0;
- var boost=keys.shift||inp.b,brake=keys[' ']||inp.k;
+ var st=kx||(wheelAng/MAXA),thr=ky||(inp.g?1:0);
+ if(Math.abs(st)<.03)st=0;
+ var f00=vx*Math.sin(h)+vz*Math.cos(h),boost=keys.shift||inp.b,brake=keys[' ']||inp.hb;
+ if(inp.k){if(f00>.8){thr=0;brake=1}else if(!thr)thr=-1}
  sf=surf(px,pz);
  var grip=[1,.72,.5][sf],rr=[.3,.8,1.6][sf],msf=[1,.82,.58][sf];
  var fx=Math.sin(h),fz=Math.cos(h),rx=-Math.cos(h),rz=Math.sin(h);
@@ -369,12 +406,12 @@ function step(dt){
 function plr(){}
 
 /* ===== render loop ===== */
-var camP=new T.Vector3(px-Math.sin(h)*9.5,py+4,pz-Math.cos(h)*9.5),last=0,frameN=0,hudT=0;
+var camP=new T.Vector3(px-Math.sin(h)*9.5,py+4,pz-Math.cos(h)*9.5),last=0,frameN=0,hudT=0,camYaw=h,cbY=py,tv1=new T.Vector3(),tv2=new T.Vector3();
 var tmpV=new T.Vector3(60,45,150).normalize().multiplyScalar(250);
 function loop(ts){
  requestAnimationFrame(loop);
  var dt=Math.min(.033,(ts-last)/1000||.016);last=ts;
- step(dt);
+ updWheel(dt);step(dt);
  if(frameN%4==0)plan(px,pz,false);
  if(queue.length){var it=queue.shift();rebuild(pool[it[0]],it[1],it[2],it[0])}
  car.position.set(px,py,pz);car.rotation.y=h;car.rotation.x=-pitch;car.rotation.z=roll;
@@ -382,14 +419,27 @@ function loop(ts){
   var wv=wheels[i],plane=py+wv.z*pitch+wv.x*roll,off=clamp(gH[i]-plane,-.3,.3);
   wv.pv.position.y=WR+off;wv.sp.rotation.x+=fs*dt/WR;if(wv.front)wv.pv.rotation.y=-(car._st||0)*.5;
  }
- var fx=Math.sin(h),fz=Math.cos(h),k=1-Math.exp(-dt*4.5);
- camP.x+=(px-fx*9.5-camP.x)*k;camP.z+=(pz-fz*9.5-camP.z)*k;
- camP.y+=(py+3.7+Math.abs(fs)*.02-camP.y)*(1-Math.exp(-dt*3));
- var gc=H(camP.x,camP.z)+1.4;if(camP.y<gc)camP.y=gc;
- var sh=Math.max(shake,car._rough||0)*.9;
- cam.position.set(camP.x+(Math.random()-.5)*sh*.3,camP.y+(Math.random()-.5)*sh*.3,camP.z+(Math.random()-.5)*sh*.3);
- cam.lookAt(px+fx*4,py+1.3,pz+fz*4);
- var tf=62+Math.abs(fs)*.28+(car._bo?7:0);cam.fov+=(tf-cam.fov)*Math.min(1,dt*3);cam.updateProjectionMatrix();
+ var fx=Math.sin(h),fz=Math.cos(h),sh=Math.max(shake,car._rough||0)*.9,tf;
+ if(camMode==2){
+  car.updateMatrixWorld(true);
+  var hp=car.localToWorld(tv1.set(0,1.62,1.15)),ht=car.localToWorld(tv2.set(0,1.5,14));
+  cam.position.set(hp.x+(Math.random()-.5)*sh*.12,hp.y+(Math.random()-.5)*sh*.12,hp.z+(Math.random()-.5)*sh*.12);
+  cam.lookAt(ht);tf=70+Math.abs(fs)*.3+(car._bo?8:0);
+ }else{
+  var dd=camMode?11.5:7.2,hh=camMode?4.6:2.9;
+  var dy=Math.atan2(Math.sin(h-camYaw),Math.cos(h-camYaw));
+  camYaw+=dy*(1-Math.exp(-dt*(Math.abs(fs)>2?2.6:1.3)));
+  if(!lookHeld){lookIdle+=dt;if(lookIdle>1.1){var dk=Math.exp(-dt*3.2);lookYaw*=dk;lookPitch*=dk;if(Math.abs(lookYaw)<.01)lookYaw=0;if(Math.abs(lookPitch)<.01)lookPitch=0}}
+  cbY+=(py-cbY)*(1-Math.exp(-dt*5));
+  var R=Math.hypot(dd,hh)+Math.abs(fs)*.03,el2=clamp(Math.atan2(hh,dd)+lookPitch,.06,1.3),yw=camYaw+lookYaw;
+  var cx2=px-Math.sin(yw)*R*Math.cos(el2),cz2=pz-Math.cos(yw)*R*Math.cos(el2),cy2=cbY+R*Math.sin(el2);
+  var gc=H(cx2,cz2)+1.2;if(cy2<gc)cy2=gc;
+  cam.position.set(cx2+(Math.random()-.5)*sh*.3,cy2+(Math.random()-.5)*sh*.3,cz2+(Math.random()-.5)*sh*.3);
+  var la=Math.min(1,Math.abs(lookYaw)*2);
+  cam.lookAt(px+fx*2.5*(1-la),cbY+1.4,pz+fz*2.5*(1-la));
+  tf=62+Math.abs(fs)*.28+(car._bo?7:0);
+ }
+ cam.fov+=(tf-cam.fov)*Math.min(1,dt*3);cam.updateProjectionMatrix();
  dl.position.set(px+80,py+90,pz+60);dl.target.position.set(px,py,pz);
  sunM.position.copy(cam.position).add(tmpV);
  updParts(dt);
