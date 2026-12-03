@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#2a1d14"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>PIXLO OFFROAD</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -56,7 +56,7 @@ body.pm #photo{display:flex}
 <div id="err">Couldn't load the 3D engine. Check your internet connection and reload.</div>
 <div id="hud"><div id="spd">0<small>km/h</small></div><div id="gr">H · N</div><div id="rpm"><i id="rpmb"></i></div><div id="dst">0.0 km · 🏕 0</div><div id="wp"><b id="wpa">↑</b><span id="wpt"></span></div></div>
 <canvas id="mini" width="96" height="96"></canvas>
-<div id="top"><a class="tb" href="v2.html">← V2</a><button class="tb" id="lt" type="button">💡</button><button class="tb" id="pc" type="button">🎨</button><button class="tb" id="cm" type="button">🎥</button><button class="tb" id="mp" type="button">🗺</button><button class="tb" id="pm" type="button">📷</button><button class="tb" id="rs" type="button">↺</button><button class="tb" id="mu" type="button">🔊</button></div>
+<div id="top"><a class="tb" href="v2.html">← V2</a><button class="tb" id="lt" type="button">💡</button><button class="tb" id="pc" type="button">🎨</button><button class="tb" id="cm" type="button">🎥</button><button class="tb" id="mp" type="button">🗺</button><button class="tb" id="pm" type="button">📷</button><button class="tb" id="fsb" type="button">⛶</button><button class="tb" id="rs" type="button">↺</button><button class="tb" id="mu" type="button">🔊</button></div>
 <div id="hint"></div>
 <div id="wprompt"></div>
 <div id="wheel"><svg id="wring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#ffb000" stroke-width="8"/><circle cx="50" cy="50" r="44" fill="none" stroke="#1a110a" stroke-width="2.5"/><path d="M50 50 L50 10 M50 50 L13 67 M50 50 L87 67" stroke="#ffb000" stroke-width="7" stroke-linecap="round"/><circle cx="50" cy="50" r="9" fill="#ffb000"/><rect x="46" y="3" width="8" height="12" rx="2" fill="#fff"/></svg></div>
@@ -373,12 +373,24 @@ var lookYaw=0,lookPitch=0,lookIdle=0,lookHeld=false,camYaw=h,cbY=py;
  function end(e){if(e.pointerId===id){id=null;lookHeld=false;lookIdle=0}}
  cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
 })();
-$('start').addEventListener('pointerdown',function(e){
- e.preventDefault();audio();this.style.display='none';
- try{var el=document.documentElement,f=el.requestFullscreen||el.webkitRequestFullscreen,pr=f&&f.call(el);if(pr&&pr.catch)pr.catch(function(){})}catch(x){}
- try{var q=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');if(q&&q.catch)q.catch(function(){})}catch(x){}
+function inFull(){return !!(document.fullscreenElement||document.webkitFullscreenElement)}
+var fsTry=0;
+function goFull(){
+ var el=document.documentElement,f=el.requestFullscreen||el.webkitRequestFullscreen||el.mozRequestFullScreen||el.msRequestFullscreen;
+ if(!f||inFull())return;
+ fsTry++;
+ var pr=null;try{pr=f.call(el)}catch(x){}
+ var lock=function(){try{var q=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');if(q&&q.catch)q.catch(function(){})}catch(x){}};
+ if(pr&&pr.then)pr.then(lock).catch(function(){});else lock();
+}
+function exitFull(){try{var x=document.exitFullscreen||document.webkitExitFullscreen;if(x)x.call(document)}catch(e){}}
+var started=false;
+$('start').addEventListener('click',function(e){
+ e.preventDefault();audio();this.style.display='none';started=true;goFull();
  toast('Hold GAS · L/H for low range · WINCH near a tree or rock<br>Find the orange beacons 🏕');
 });
+['pointerup','touchend'].forEach(function(ev){addEventListener(ev,function(){if(started&&fsTry<4&&!inFull())goFull()},true)});
+$('fsb').addEventListener('click',function(){if(inFull())exitFull();else goFull()});
 
 /* ===== map, waypoint, discoveries ===== */
 var CELL=20,expl={},explN=0,wpt=null,xT=0;
