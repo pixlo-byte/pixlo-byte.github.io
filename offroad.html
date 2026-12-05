@@ -34,8 +34,6 @@ html,body{height:100%;overflow:hidden;background:#2a1d14;color:#fff;font-family:
 .pd.down,.sb.down{background:rgba(255,176,0,.65);transform:scale(.96)}
 #hint{position:fixed;left:50%;top:34%;transform:translateX(-50%);z-index:6;padding:9px 16px;border-radius:16px;background:rgba(20,12,6,.7);font-size:.85rem;text-align:center;transition:opacity .8s;pointer-events:none;max-width:80vw}
 #wprompt{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:5;padding:8px 14px;border-radius:14px;background:rgba(20,12,6,.7);border:1px solid #ffb000;font-size:.8rem;display:none}
-#rot{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;background:#2a1d14;color:#f0cfa4;font-size:1.15rem;text-align:center;padding:24px}
-@media (orientation:portrait){#rot{display:flex}}
 #start{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(20,12,6,.75);text-align:center}
 #start b{font-size:1.5rem;letter-spacing:.2em;display:block;margin-bottom:8px}
 #start p{color:#f0cfa4;font-size:.9rem}
@@ -61,10 +59,9 @@ body.pm #photo{display:flex}
 <div id="hint"></div>
 <div id="wprompt"></div>
 <div id="wheel"><svg id="wring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#ffb000" stroke-width="8"/><circle cx="50" cy="50" r="44" fill="none" stroke="#1a110a" stroke-width="2.5"/><path d="M50 50 L50 10 M50 50 L13 67 M50 50 L87 67" stroke="#ffb000" stroke-width="7" stroke-linecap="round"/><circle cx="50" cy="50" r="9" fill="#ffb000"/><rect x="46" y="3" width="8" height="12" rx="2" fill="#fff"/></svg></div>
-<div id="pedals"><div id="side"><button class="sb" id="wn" type="button">WINCH</button><button class="sb" id="rg" type="button">L / H</button><button class="sb" id="hb" type="button">HB</button><button class="sb" id="hn" type="button">📢</button></div><button class="pd" id="brk" type="button">BRAKE</button><button class="pd" id="gas" type="button">GAS</button></div>
+<div id="pedals"><div id="side"><button class="sb" id="wn" type="button">WINCH</button><button class="sb" id="rg" type="button">NORMAL</button><button class="sb" id="hb" type="button">HB</button><button class="sb" id="hn" type="button">📢</button></div><button class="pd" id="brk" type="button">BRAKE</button><button class="pd" id="gas" type="button">GAS</button></div>
 <div id="mapov"><canvas id="bigmap" width="340" height="340"></canvas><div class="mi">Tap the map to set a waypoint ⚑ · explored ground is shown</div><button class="tb" id="mapx" type="button">✕ Close</button></div>
 <div id="photo"><label>FOV <input type="range" id="fov" min="30" max="90" value="55"></label><label>Zoom <input type="range" id="pdist" min="4" max="22" value="9"></label><button class="tb" id="lk" type="button">☀ Look</button><button class="tb" id="cap" type="button">📸 Capture</button><button class="tb" id="phx" type="button">✕</button></div>
-<div id="rot">Rotate your phone to landscape 📱↻</div>
 <div id="start"><div><b>PIXLO OFFROAD</b><p>Tap to start · landscape mode</p></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="document.getElementById('err').style.display='flex'"></script>
 <script>
@@ -175,12 +172,18 @@ function surf(x,z){var d=Math.abs(x-cxz(z));if(d>=7)return 1;return(d<6.4&&mudV(
 var NSEG=low?18:28,VW=NSEG+1,VN=VW*VW,SPC=CS/NSEG,G2=VW+2,TPC=7,RPC=5,PPC=6;
 var idxA=new Uint16Array(NSEG*NSEG*6),qi=0,a,b,s,k;
 for(a=0;a<NSEG;a++)for(b=0;b<NSEG;b++){var i0=a*VW+b;idxA[qi++]=i0;idxA[qi++]=i0+VW;idxA[qi++]=i0+1;idxA[qi++]=i0+1;idxA[qi++]=i0+VW;idxA[qi++]=i0+VW+1}
-var terrMat=new T.MeshPhongMaterial({vertexColors:true,flatShading:true,shininess:0,specular:0x000000}),pool=[];
+var turfTex=(function(){
+ var c=document.createElement('canvas');c.width=c.height=128;var g=c.getContext('2d');
+ g.fillStyle='#e6e6e6';g.fillRect(0,0,128,128);
+ for(var i=0;i<900;i++){var v=170+Math.random()*85|0;g.strokeStyle='rgb('+v+','+v+','+v+')';g.lineWidth=1;var x=Math.random()*128,y=Math.random()*128,l=2+Math.random()*5;g.beginPath();g.moveTo(x,y);g.lineTo(x+(Math.random()-.5)*2,y-l);g.stroke()}
+ var t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t;
+})();
+var terrMat=new T.MeshPhongMaterial({vertexColors:true,flatShading:true,shininess:0,specular:0x000000,map:turfTex}),pool=[];
 for(s=0;s<NSL;s++){
  var geo=new T.BufferGeometry(),pa=new Float32Array(VN*3),na=new Float32Array(VN*3),ca=new Float32Array(VN*3);
- geo.setAttribute('position',new T.BufferAttribute(pa,3));geo.setAttribute('normal',new T.BufferAttribute(na,3));geo.setAttribute('color',new T.BufferAttribute(ca,3));geo.setIndex(new T.BufferAttribute(idxA,1));
+ geo.setAttribute('position',new T.BufferAttribute(pa,3));geo.setAttribute('normal',new T.BufferAttribute(na,3));geo.setAttribute('color',new T.BufferAttribute(ca,3));var ua=new Float32Array(VN*2);geo.setAttribute('uv',new T.BufferAttribute(ua,2));geo.setIndex(new T.BufferAttribute(idxA,1));
  var tm=new T.Mesh(geo,terrMat);tm.frustumCulled=false;sc.add(tm);
- pool.push({i:1e9,j:1e9,geo:geo,pa:pa,na:na,ca:ca,obs:[],q:0,poi:null,slot:s});
+ pool.push({i:1e9,j:1e9,geo:geo,pa:pa,na:na,ca:ca,ua:ua,obs:[],q:0,poi:null,slot:s});
 }
 var flat=function(c,o){return new T.MeshPhongMaterial({color:c,flatShading:true,shininess:0,specular:0x000000})};
 var treeT=new T.InstancedMesh(new T.CylinderGeometry(.2,.3,1.5,5),flat(0x6b4a2a),NSL*TPC);
@@ -199,7 +202,7 @@ var TCOL=[0xd9822b,0xe0a030,0xb5472a,0x7d9a3e,0x4f8a42].map(function(h){return n
 for(k=0;k<treeA.count;k++){treeA.setColorAt(k,TCOL[0]);treeB.setColorAt(k,TCOL[0])}
 
 /* ===== grass and bushes ===== */
-var GPC=low?70:130,BPC=5,gcT=new T.Color(),gU={uTime:{value:0}};
+var GPC=low?110:220,BPC=5,gcT=new T.Color(),gU={uTime:{value:0}};
 var grassGeo=(function(){
  var pos=[],col=[],nrm=[];
  function blade(ang,ox,oz,w,hgt,lean){
@@ -207,7 +210,7 @@ var grassGeo=(function(){
   var bl=[ox-c*w,0,oz+s2*w],br=[ox+c*w,0,oz-s2*w],tp=[ox+s2*lean,hgt,oz+c*lean];
   [bl,br,tp].forEach(function(p,n){pos.push(p[0],p[1],p[2]);nrm.push(0,1,0);var g=n<2?.42:1.05;col.push(g,g,g)});
  }
- blade(0,0,0,.07,.7,.05);blade(1.05,.06,0,.07,.85,-.06);blade(2.1,-.06,.04,.07,.6,.07);blade(3.15,.03,-.07,.07,.78,-.04);blade(4.2,-.05,-.05,.065,.66,.05);
+ blade(0,0,0,.034,.26,.03);blade(.9,.05,0,.034,.32,-.03);blade(1.8,-.05,.03,.034,.22,.04);blade(2.7,.03,-.05,.034,.29,-.02);blade(3.6,-.04,-.04,.032,.24,.03);
  var g=new T.BufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nrm,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));
  return g;
@@ -227,11 +230,11 @@ function rebuild(sl,ci,cj,slot){
  for(a=0;a<G2;a++)for(b=0;b<G2;b++)hs[a*G2+b]=H(x0+(b-1)*SPC,z0+(a-1)*SPC);
  for(a=0;a<VW;a++)for(b=0;b<VW;b++){
   var v=a*VW+b,gi=(a+1)*G2+(b+1),x=x0+b*SPC,z=z0+a*SPC;
-  sl.pa[v*3]=x;sl.pa[v*3+1]=hs[gi];sl.pa[v*3+2]=z;
+  sl.pa[v*3]=x;sl.pa[v*3+1]=hs[gi];sl.pa[v*3+2]=z;sl.ua[v*2]=x/3.5;sl.ua[v*2+1]=z/3.5;
   var gx=(hs[gi+1]-hs[gi-1])/(2*SPC),gz=(hs[gi+G2]-hs[gi-G2])/(2*SPC),il=1/Math.sqrt(gx*gx+1+gz*gz);
   sl.na[v*3]=-gx*il;sl.na[v*3+1]=il;sl.na[v*3+2]=-gz*il;
-  var d=Math.abs(x-cxz(z)),vr=.9+hash(Math.floor(x*.7),Math.floor(z*.7))*.2,gm=sm(8,15,d),tn=vn(x*.012+3,z*.012+8);
-  var cr=.78+(.58-.78)*tn,cg=.62+(.56-.62)*tn,cb=.3+(.27-.3)*tn;
+  var d=Math.abs(x-cxz(z)),vr=.96+hash(Math.floor(x*.7),Math.floor(z*.7))*.08,gm=sm(6.8,9.5,d),tn=vn(x*.012+3,z*.012+8);
+  var stp=sm(.35,.65,.5+.5*Math.sin(x*.628)),cr=.28+.07*stp+.06*tn,cg=.6+.1*stp-.06*tn,cb=.18+.04*stp;
   var hh2=clamp((hs[gi]-baseH(z))/18,-1,1);cr+=hh2*.08;cg-=hh2*.04;cb-=hh2*.04;
   var rr=.62+(cr-.62)*gm,rg=.42+(cg-.42)*gm,rb=.25+(cb-.25)*gm;cr=rr;cg=rg;cb=rb;
   var rk=sm(.9,.74,il);if(rk>0){cr+=(.55-cr)*rk;cg+=(.46-cg)*rk;cb+=(.5-cb)*rk}
@@ -239,7 +242,7 @@ function rebuild(sl,ci,cj,slot){
   if(d<7&&Math.abs(d-2.4)<.9){cr*=.88;cg*=.88;cb*=.88}
   sl.ca[v*3]=cr*vr;sl.ca[v*3+1]=cg*vr;sl.ca[v*3+2]=cb*vr;
  }
- sl.geo.attributes.position.needsUpdate=true;sl.geo.attributes.normal.needsUpdate=true;sl.geo.attributes.color.needsUpdate=true;
+ sl.geo.attributes.position.needsUpdate=true;sl.geo.attributes.normal.needsUpdate=true;sl.geo.attributes.color.needsUpdate=true;sl.geo.attributes.uv.needsUpdate=true;
  sl.obs.length=0;
  var seed=(Math.imul(ci,73856093)^Math.imul(cj,19349663))|0;
  function rnd(){seed=(seed+0x6D2B79F5)|0;var t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}
@@ -258,11 +261,11 @@ function rebuild(sl,ci,cj,slot){
   setI(posts,slot*PPC+k,px2,H(px2,pz2)+.75,pz2,1,1,1,0);
  }
  for(k=0;k<GPC;k++){
-  var gx2=x0+rnd()*CS,gz2=z0+rnd()*CS,gi2=slot*GPC+k,gdn=vn(gx2*.03+1.7,gz2*.03+4.2),gd=Math.abs(gx2-cxz(gz2));
-  if(gd>4.6&&rnd()<.35+gdn*.75){
-   var gt=vn(gx2*.012+3,gz2*.012+8),gs=.7+rnd()*.8;
-   setI(grass,gi2,gx2,H(gx2,gz2)-.02,gz2,gs,gs*(.8+rnd()*.7),gs,rnd()*6.28);
-   gcT.setRGB((.74-.26*gt)*(.8+rnd()*.4),(.62-.07*gt)*(.8+rnd()*.4),(.28-.02*gt)*(.8+rnd()*.35));grass.setColorAt(gi2,gcT);
+  var gx2=x0+rnd()*CS,gz2=z0+rnd()*CS,gi2=slot*GPC+k,gd=Math.abs(gx2-cxz(gz2));
+  if(gd>7.2&&rnd()<sm(7.2,10.5,gd)){
+   var gs=.8+rnd()*.7,stp2=sm(.35,.65,.5+.5*Math.sin(gx2*.628)),gv=.85+rnd()*.3;
+   setI(grass,gi2,gx2,H(gx2,gz2)-.02,gz2,gs,gs*(.8+rnd()*.5),gs,rnd()*6.28);
+   gcT.setRGB((.26+.08*stp2)*gv,(.6+.1*stp2)*gv,(.17+.05*stp2)*gv);grass.setColorAt(gi2,gcT);
   }else hideI(grass,gi2);
  }
  for(k=0;k<BPC;k++){
@@ -423,7 +426,7 @@ function setLights(on){lightsOn=on;updSpot();hb.visible=on;MAT.fog.color.set(on?
 setLights(false);
 function toast(t){var e=$('hint');e.innerHTML=t;e.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.opacity=0},1700)}
 function respawn(){px=cxz(pz);h=Math.atan2(cxd(pz),1);vx=vz=0;py=H(px,pz)+.5;vy=0;fs=0;camYaw=h;lookYaw=0;lookPitch=0}
-function toggleRange(){range^=1;gear=1;shiftT=.35;toast(range?'LOW range · crawl, climb, pull':'HIGH range · road speed');tone(200,140,.18,.05,'square')}
+function toggleRange(){range^=1;gear=1;shiftT=.35;toast(range?'4×4 mode · crawl, climb, pull':'NORMAL mode · road speed');$('rg').textContent=range?'4×4':'NORMAL';tone(200,140,.18,.05,'square')}
 function cycleCam(){camMode=(camMode+1)%3;toast('Camera: '+['Chase','Far chase','Hood cam'][camMode])}
 function setMap(on){mapOn=on;$('mapov').classList.toggle('on',on);if(on)drawMap($('bigmap'),340,600)}
 function setPhoto(on){photoOn=on;document.body.classList.toggle('pm',on);if(on){setMap(false);lookYaw=0;lookPitch=0;$('fov').value=cam.fov<30?55:55}}
@@ -477,10 +480,12 @@ function goFull(){
  if(pr&&pr.then)pr.then(lock).catch(function(){});else lock();
 }
 function exitFull(){try{var x=document.exitFullscreen||document.webkitExitFullscreen;if(x)x.call(document)}catch(e){}}
+function lockL(){try{var q=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');if(q&&q.catch)q.catch(function(){})}catch(x){}}
+['fullscreenchange','webkitfullscreenchange'].forEach(function(ev){document.addEventListener(ev,function(){if(inFull())lockL()})});
 var started=false;
 $('start').addEventListener('click',function(e){
- e.preventDefault();audio();this.style.display='none';started=true;goFull();
- toast('Hold GAS · L/H for low range · WINCH near a tree or rock<br>Find the orange beacons 🏕');
+ e.preventDefault();audio();this.style.display='none';started=true;goFull();lockL();setTimeout(lockL,400);setTimeout(function(){if(innerHeight>innerWidth)toast('Turn your phone sideways to play 📱↻')},1800);
+ toast('Hold GAS · 4×4 mode for climbs · WINCH near a tree or rock<br>Find the orange beacons 🏕');
 });
 ['pointerup','touchend'].forEach(function(ev){addEventListener(ev,function(){if(started&&fsTry<4&&!inFull())goFull()},true)});
 $('fsb').addEventListener('click',function(){if(inFull())exitFull();else goFull()});
@@ -674,7 +679,7 @@ function loop(ts){
  if(hudT>.1&&!photoOn){
   hudT=0;var sp=Math.abs(fs);
   $('spd').innerHTML=Math.round(sp*3.6)+'<small>km/h</small>';
-  $('gr').textContent=(range?'L':'H')+' · '+(fs<-.4?'R':(sp<.3&&Math.abs(thrS)<.05?'N':gear));
+  $('gr').textContent=(range?'4×4':'NORMAL')+' · '+(fs<-.4?'R':(sp<.3&&Math.abs(thrS)<.05?'–':gear));
   $('rpmb').style.width=(car._rpm*100)+'%';
   $('dst').textContent=(trip/1000).toFixed(1)+' km · 🏕 '+discN;$('clk').textContent=clockStr();
   var wpEl=$('wp');
