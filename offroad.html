@@ -9,7 +9,7 @@
 html,body{height:100%;overflow:hidden;background:#2a1d14;color:#fff;font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #load,#err{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:#2a1d14;color:#f0cfa4;letter-spacing:.2em;font-size:.85rem;text-align:center;padding:20px;transition:opacity .6s}
-#err{display:none;color:#ff9a8a;letter-spacing:0}
+#err{display:none;z-index:95;color:#ff9a8a;letter-spacing:0;white-space:pre-wrap}
 #hud{position:fixed;left:calc(12px + env(safe-area-inset-left,0px));top:calc(10px + env(safe-area-inset-top,0px));z-index:5;padding:6px 12px;border-radius:14px;background:rgba(20,12,6,.55);border:1px solid rgba(255,190,110,.45);min-width:128px}
 #spd{font:900 1.6rem/1 system-ui,sans-serif}
 #spd small{font-size:.7rem;font-weight:600;color:#f0cfa4;margin-left:4px}
@@ -64,11 +64,20 @@ body.pm #photo{display:flex}
 <div id="photo"><label>FOV <input type="range" id="fov" min="30" max="90" value="55"></label><label>Zoom <input type="range" id="pdist" min="4" max="22" value="9"></label><button class="tb" id="lk" type="button">☀ Look</button><button class="tb" id="cap" type="button">📸 Capture</button><button class="tb" id="phx" type="button">✕</button></div>
 <div id="start"><div><b>PIXLO OFFROAD</b><p>Tap to start · landscape mode</p></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="document.getElementById('err').style.display='flex'"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js" onerror="window.__pixloLoaderFailed=true;var e=document.getElementById('err');e.textContent='3D model loader could not load. Check internet/CDN access and reload.';e.style.display='flex';e.style.zIndex='95';document.getElementById('load').style.display='none'"></script>
 <script>
 (function(){
 function $(i){return document.getElementById(i)}
-if(!window.THREE){$('err').style.display='flex';return}
+/* PIXLO_STARTUP_DIAGNOSTICS_V2: surface runtime failures instead of leaving a blank loader. */
+function showBootError(message){
+ var e=$('err'),l=$('load');
+ if(l)l.style.display='none';
+ if(e){e.style.display='flex';e.style.zIndex='95';e.style.whiteSpace='pre-wrap';e.textContent='PIXLO OFFROAD could not finish starting.\n\n'+String(message||'Unknown startup error').slice(0,260)+'\n\nCheck your internet connection, then reload.';}
+}
+window.addEventListener('error',function(e){showBootError((e.message||'JavaScript error')+(e.lineno?' · line '+e.lineno:''));});
+window.addEventListener('unhandledrejection',function(e){var r=e.reason;showBootError(r&&r.message?r.message:String(r||'Promise error'));});
+setTimeout(function(){var l=$('load');if(l&&l.style.display!=='none'&&l.style.opacity!=='0'){showBootError('Startup timed out after 20 seconds. A script or WebGL initialization may be blocked.');}},20000);
+if(!window.THREE){showBootError('Three.js did not load from the CDN.');return}
 var T=THREE,low=/[?&]q=low/.test(location.search),cv=$('c');
 function clamp(v,a,b){return v<a?a:v>b?b:v}
 function sm(a,b,x){x=(x-a)/(b-a);x=x<0?0:x>1?1:x;return x*x*(3-2*x)}
@@ -403,7 +412,7 @@ var hb=new T.Group();
 function beam(x,y,z,r,len,op){
  var g=new T.ConeGeometry(r,len,16,1,true);g.rotateX(-Math.PI/2);g.translate(0,0,len/2);
  var m=new T.MeshBasicMaterial({color:0xffe9a8,transparent:true,opacity:op,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,fog:false});
- m.position.set(x,y,z);m.rotation.x=.05;hb.add(m);
+ var lightBeam=new T.Mesh(g,m);lightBeam.position.set(x,y,z);lightBeam.rotation.x=.05;hb.add(lightBeam);
 }
 beam(-.62,1.3,2.3,1.2,15,.1);beam(.62,1.3,2.3,1.2,15,.1);beam(0,2.42,1.0,3.2,20,.07);
 car.add(hb);
