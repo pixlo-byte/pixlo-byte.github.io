@@ -1,0 +1,28 @@
+PIXLO OFFROAD - Nissan Patrol real wheel physics fix
+
+Files:
+- offroad.html
+- nissan_patrol_y60.glb
+- MODEL-CREDIT.txt
+
+Install in Termux (download this ZIP to ~/storage/downloads):
+
+cd ~/mysite
+cp offroad.html offroad_before_real_physics.html
+mkdir -p patrol_real_physics_update
+unzip -o ~/storage/downloads/PIXLO_PATROL_REAL_PHYSICS_FIX.zip -d patrol_real_physics_update
+cp patrol_real_physics_update/offroad.html ./offroad.html
+cp patrol_real_physics_update/nissan_patrol_y60.glb ./nissan_patrol_y60.glb
+cp patrol_real_physics_update/MODEL-CREDIT.txt ./MODEL-CREDIT.txt
+
+grep -n "PATROL_REAL_WHEEL_" offroad.html
+ls -lh offroad.html nissan_patrol_y60.glb
+
+Test:
+python -m http.server 8080 --bind 127.0.0.1
+Open http://127.0.0.1:8080/offroad.html in Brave.
+
+Publish only after testing:
+git add -A
+git commit -m "Improve Patrol wheel steering and suspension"
+git push

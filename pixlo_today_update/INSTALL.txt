@@ -1,0 +1,44 @@
+PIXLO OFFROAD — TODAY'S COMPLETE NISSAN PATROL UPDATE
+
+This package contains the latest cumulative Patrol build from today's updates:
+- Nissan Patrol Y60 GLB player vehicle
+- Upright forward-facing model orientation (no extra 180-degree yaw)
+- White exterior paint while retaining dark glass/tyres/trim
+- GLB wheel-pivot rig for wheel rotation
+- Front-wheel steering; rear wheels remain unsteered
+- Independent terrain-following wheel travel and damped body response
+- Original off-road world, terrain, HUD, controls, winch, 4x4 mode and camera features from the supplied game build
+
+FILES
+- offroad.html
+- nissan_patrol_y60.glb
+- MODEL-CREDIT.txt
+
+INSTALL (download this ZIP into ~/storage/downloads)
+
+cd ~/mysite
+cp offroad.html offroad_before_todays_complete_update.html
+mkdir -p pixlo_today_update
+unzip -o ~/storage/downloads/PIXLO_OFFROAD_TODAY_COMPLETE.zip -d pixlo_today_update
+cp pixlo_today_update/offroad.html ./offroad.html
+cp pixlo_today_update/nissan_patrol_y60.glb ./nissan_patrol_y60.glb
+cp pixlo_today_update/MODEL-CREDIT.txt ./MODEL-CREDIT.txt
+
+VERIFY
+ls -lh offroad.html nissan_patrol_y60.glb
+ grep -n "PATROL_REAL_WHEEL_\|PATROL_REAL_WHEEL_PHYSICS_V4" offroad.html
+
+TEST (run in Termux; keep this session open)
+python -m http.server 8080 --bind 127.0.0.1
+
+Open in Brave private tab:
+http://127.0.0.1:8080/offroad.html?build=patrol-v4
+
+PUBLISH ONLY AFTER TESTING
+cd ~/mysite
+git add -A
+git commit -m "Add today's complete Nissan Patrol off-road update"
+git push
+
+IMPORTANT
+This is the latest cumulative V4 physics package, not a separate fix for the reported loading-screen hang. The loading issue still needs browser-console evidence or a fresh current offroad.html if it persists. Do not overwrite the backup until the game has been tested.

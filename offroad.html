@@ -56,7 +56,7 @@ body.pm #photo{display:flex}
 <div id="hud"><div id="spd">0<small>km/h</small></div><div id="gr">H · N</div><div id="rpm"><i id="rpmb"></i></div><div id="dst">0.0 km · 🏕 0</div><div id="clk">☀ 16:30</div><div id="wp"><b id="wpa">↑</b><span id="wpt"></span></div></div>
 <canvas id="mini" width="96" height="96"></canvas>
 <div id="top"><a class="tb" href="v2.html">← V2</a><button class="tb" id="lt" type="button">💡</button><button class="tb" id="pc" type="button">🎨</button><button class="tb" id="cm" type="button">🎥</button><button class="tb" id="mp" type="button">🗺</button><button class="tb" id="pm" type="button">📷</button><button class="tb" id="fsb" type="button">⛶</button><button class="tb" id="rs" type="button">↺</button><button class="tb" id="mu" type="button">🔊</button></div>
-<div id="hint"></div>
+<div id="hint"></div><div id="modelcredit" style="position:fixed;left:8px;bottom:5px;z-index:4;font-size:10px;color:rgba(255,255,255,.65);pointer-events:none;text-shadow:0 1px 3px #000">Nissan Patrol Y60 3D model · CC BY 4.0 · Mihai Candrea</div>
 <div id="wprompt"></div>
 <div id="wheel"><svg id="wring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#ffb000" stroke-width="8"/><circle cx="50" cy="50" r="44" fill="none" stroke="#1a110a" stroke-width="2.5"/><path d="M50 50 L50 10 M50 50 L13 67 M50 50 L87 67" stroke="#ffb000" stroke-width="7" stroke-linecap="round"/><circle cx="50" cy="50" r="9" fill="#ffb000"/><rect x="46" y="3" width="8" height="12" rx="2" fill="#fff"/></svg></div>
 <div id="pedals"><div id="side"><button class="sb" id="wn" type="button">WINCH</button><button class="sb" id="rg" type="button">NORMAL</button><button class="sb" id="hb" type="button">HB</button><button class="sb" id="hn" type="button">📢</button></div><button class="pd" id="brk" type="button">BRAKE</button><button class="pd" id="gas" type="button">GAS</button></div>
@@ -64,6 +64,7 @@ body.pm #photo{display:flex}
 <div id="photo"><label>FOV <input type="range" id="fov" min="30" max="90" value="55"></label><label>Zoom <input type="range" id="pdist" min="4" max="22" value="9"></label><button class="tb" id="lk" type="button">☀ Look</button><button class="tb" id="cap" type="button">📸 Capture</button><button class="tb" id="phx" type="button">✕</button></div>
 <div id="start"><div><b>PIXLO OFFROAD</b><p>Tap to start · landscape mode</p></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="document.getElementById('err').style.display='flex'"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 (function(){
 function $(i){return document.getElementById(i)}
@@ -375,7 +376,13 @@ var MAT={
  tail:new T.MeshBasicMaterial({color:0xcc1a14}),head:new T.MeshBasicMaterial({color:0xfff6dd}),
  fog:new T.MeshBasicMaterial({color:0xffe08a}),bar:new T.MeshBasicMaterial({color:0xeaf6ff})
 };
-var KEYS=Object.keys(MAT),tmpO=new T.Object3D();
+/* PATROL_REAL_WHEEL_RIG_V4 */
+/* ===== Nissan Patrol Y60 GLB vehicle =====
+   Real wheel pivots: local Y is the wheel axle in this GLB.
+   Suspension travel is converted from world units to each pivot parent's
+   local units, accounting for the nested 0.01 FBX import scale. */
+var HP=Math.PI/2,WR=.5,WX=.98,WZ=1.45,PIXLO_V5=1;
+var tmpO=new T.Object3D(),tmpWheelScale=new T.Vector3(),tmpWheelAxis=new T.Vector3(0,1,0);
 function part(Lst,g0,x,y,z,rx,ry,rz,sx,sy,sz){
  tmpO.position.set(x||0,y||0,z||0);tmpO.rotation.set(rx||0,ry||0,rz||0);tmpO.scale.set(sx||1,sy||1,sz||1);tmpO.updateMatrix();
  var g=g0.clone();g.applyMatrix4(tmpO.matrix);Lst.push(g.index?g.toNonIndexed():g);
@@ -386,57 +393,78 @@ function mergeG(Lst){
  Lst.forEach(function(g){p.set(g.attributes.position.array,o*3);nm.set(g.attributes.normal.array,o*3);o+=g.attributes.position.count});
  var G=new T.BufferGeometry();G.setAttribute('position',new T.BufferAttribute(p,3));G.setAttribute('normal',new T.BufferAttribute(nm,3));return G;
 }
-function buildFrom(Ls){var g=new T.Group();KEYS.forEach(function(k){if(Ls[k]&&Ls[k].length)g.add(new T.Mesh(mergeG(Ls[k]),MAT[k]))});return g}
 var BX=function(w,h,d){return new T.BoxGeometry(w,h,d)},CY=function(r1,r2,h,sg){return new T.CylinderGeometry(r1,r2,h,sg||12)};
-var L={};KEYS.forEach(function(k){L[k]=[]});
-function P(k,g,x,y,z,rx,ry,rz,sx,sy,sz){part(L[k],g,x,y,z,rx,ry,rz,sx,sy,sz)}
-var HP=Math.PI/2,WR=.5,WX=.98,WZ=1.45,PIXLO_V5=1;
-P('black',BX(1.5,.24,4.7),0,.78,0);
-P('paint',BX(1.9,.8,4.5),0,1.22,-.05);P('paint',BX(1.84,.3,1.3),0,1.76,1.45);
-P('black',BX(1.1,.46,.06),0,1.4,2.12);
-P('glass',BX(1.78,.88,2.95),0,2.05,-.5);P('paint',BX(1.88,.08,3.05),0,2.53,-.5);
-P('paint',BX(1.9,.76,.1),0,1.22,-2.3);
-P('black',BX(2.0,.32,.36),0,.8,-2.38);P('black',BX(2.02,.36,.4),0,.82,2.36);
-P('black',BX(.52,.24,.26),0,.88,2.56);P('chrome',BX(.42,.07,.1),0,.88,2.7);
-P('black',CY(.045,.045,1.6,8),0,1.5,2.54,0,0,HP);P('black',CY(.04,.04,1.6,8),0,.95,2.56,0,0,HP);
-[-1,1].forEach(function(sd){
- [1.0,-.05,-1.1,-1.95].forEach(function(z){P('paint',BX(.09,.92,.1),sd*.9,2.05,z)});
- [.4,-.65,-1.5].forEach(function(z){P('black',BX(.04,.05,.2),sd*.96,1.82,z)});
- P('black',BX(.12,.24,.28),sd*1.08,2.1,1.0);
- P('black',BX(.26,.11,1.3),sd*(WX+.05),1.22,WZ);P('black',BX(.26,.11,1.3),sd*(WX+.05),1.22,-WZ);
- P('black',BX(.18,.07,2.3),sd*1.04,.94,-.05);
- P('black',CY(.25,.25,.06,16),sd*.72,1.44,2.13,HP);P('head',CY(.2,.2,.09,16),sd*.72,1.44,2.16,HP);
- P('orange',BX(.1,.14,.06),sd*.98,1.46,2.14);
- P('fog',CY(.09,.09,.08,12),sd*.4,.96,2.56,HP);
- P('black',CY(.045,.045,.8,8),sd*.78,1.1,2.52);P('black',CY(.03,.03,.7,6),sd*.3,1.1,2.52);
- P('chrome',BX(.1,.16,.06),sd*.62,.7,2.66);
- P('tail',BX(.15,.42,.06),sd*.84,1.5,-2.34);P('orange',BX(.15,.1,.06),sd*.84,1.78,-2.34);
- P('black',BX(.05,.05,3.1),sd*.84,2.68,-.5);
-});
-[-1.6,-.9,-.2,.45].forEach(function(z){P('black',BX(1.74,.05,.05),0,2.68,z)});
-[-.66,-.22,.22,.66].forEach(function(x){P('black',CY(.15,.15,.12,14),x,2.76,1.0,HP);P('head',CY(.115,.115,.13,14),x,2.76,1.05,HP)});
-P('black',BX(1.7,.05,.06),0,2.66,.92);
-P('olive',BX(.9,.34,.5),-.35,2.88,-1.05);P('black',BX(.85,.3,.55),.28,2.86,-1.5);P('black',BX(.8,.3,.5),-.3,2.86,-.3);P('red',BX(.2,.42,.34),.62,2.9,-.25);
-P('tire',CY(.5,.5,.3,18),0,1.5,-2.58,HP);P('rim',CY(.3,.3,.32,12),0,1.5,-2.6,HP);
-var car=new T.Group();car.rotation.order='YXZ';car.add(buildFrom(L));
-var LW={tire:[],rim:[]},wtg=CY(WR,WR,.32,14);wtg.rotateZ(HP);part(LW.tire,wtg,0,0,0);
-for(var wk=0;wk<14;wk++){var wa=wk*Math.PI*2/14;part(LW.tire,BX(.36,.09,.17),0,Math.cos(wa)*(WR+.02),Math.sin(wa)*(WR+.02),wa)}
-var wrg=CY(.29,.29,.34,12);wrg.rotateZ(HP);part(LW.rim,wrg,0,0,0);
-var wheelProto=buildFrom(LW),wheels=[];
-[[WX,WZ,1],[-WX,WZ,1],[WX,-WZ,0],[-WX,-WZ,0]].forEach(function(w){
- var pv=new T.Group();pv.position.set(w[0],WR,w[1]);var sp=wheelProto.clone();pv.add(sp);car.add(pv);wheels.push({pv:pv,sp:sp,front:w[2],x:w[0],z:w[1]});
-});
-var shg=new T.CircleGeometry(2.4,20);shg.rotateX(-HP);
-var shd=new T.Mesh(shg,new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.3,depthWrite:false}));shd.position.y=.06;shd.scale.set(.82,1,1.85);car.add(shd);
+var car=new T.Group();car.rotation.order='YXZ';sc.add(car);
+var wheels=[]; /* legacy procedural wheels are hidden when the GLB loads */
+var shg=new T.CircleGeometry(2.4,20);shg.rotateX(-Math.PI/2);
+var shd=new T.Mesh(shg,new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.3,depthWrite:false}));
+shd.position.y=.06;shd.scale.set(.82,1,1.85);car.add(shd);
 var hb=new T.Group();
 function beam(x,y,z,r,len,op){
- var g=new T.ConeGeometry(r,len,16,1,true);g.rotateX(-HP);g.translate(0,0,len/2);
- var m=new T.Mesh(g,new T.MeshBasicMaterial({color:0xffe9a8,transparent:true,opacity:op,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,fog:false}));
+ var g=new T.ConeGeometry(r,len,16,1,true);g.rotateX(-Math.PI/2);g.translate(0,0,len/2);
+ var m=new T.MeshBasicMaterial({color:0xffe9a8,transparent:true,opacity:op,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,fog:false});
  m.position.set(x,y,z);m.rotation.x=.05;hb.add(m);
 }
 beam(-.62,1.3,2.3,1.2,15,.1);beam(.62,1.3,2.3,1.2,15,.1);beam(0,2.42,1.0,3.2,20,.07);
-car.add(hb);sc.add(car);
-var spot=new T.SpotLight(0xfff0cc,0,48,.5,.6,1.2);spot.position.set(0,1.5,2.3);var spt=new T.Object3D();spt.position.set(0,.2,18);car.add(spot);car.add(spt);spot.target=spt;
+car.add(hb);
+var patrolLoaded=false,patrolRig=null;
+function loadPatrol(){
+ if(!T.GLTFLoader){console.warn('GLTFLoader unavailable; check loader script');return}
+ var loader=new T.GLTFLoader();
+ loader.load('nissan_patrol_y60.glb',function(gltf){
+  var model=gltf.scene;
+  model.rotation.set(0,0,0);
+  model.updateMatrixWorld(true);
+  var box=new T.Box3().setFromObject(model),size=box.getSize(new T.Vector3());
+  if(!isFinite(size.y)||size.y<.01){console.error('Invalid Nissan Patrol model bounds');return}
+  var scale=1.85/size.y;
+  model.scale.setScalar(scale);model.updateMatrixWorld(true);
+  box.setFromObject(model);
+  var center=box.getCenter(new T.Vector3());
+  model.position.x-=center.x;model.position.z-=center.z;model.position.y-=box.min.y;
+  model.updateMatrixWorld(true);
+  /* GLB hierarchy has FR, FL, RR, RL pivots. Preserve each imported
+     orientation and cache the real parent world scale for suspension. */
+  var wheelNames=['FR','FL','RR','RL'],wheelRig=[];
+  for(var wi=0;wi<4;wi++){
+   var pivot=model.getObjectByName(wheelNames[wi]);
+   if(pivot){
+    pivot.parent.getWorldScale(tmpWheelScale);
+    var axleDir=tmpWheelAxis.clone().applyQuaternion(pivot.quaternion);
+    wheelRig.push({
+     pivot:pivot,index:wi,sampleIndex:[1,0,3,2][wi],
+     baseY:pivot.position.y,baseQuaternion:pivot.quaternion.clone(),
+     parentScaleY:Math.max(.00001,Math.abs(tmpWheelScale.y)),
+     axleSign:axleDir.x<0?-1:1,
+     travel:0,spin:0,front:wi<2,
+     qSpin:new T.Quaternion(),qSteer:new T.Quaternion()
+    });
+   }else console.warn('Patrol wheel pivot missing:',wheelNames[wi]);
+  }
+  patrolRig={model:model,scale:scale,baseModelY:model.position.y,wheels:wheelRig};
+  model.traverse(function(o){
+   if(o.isMesh){o.castShadow=false;o.receiveShadow=false;
+    if(o.material){
+     var mats=Array.isArray(o.material)?o.material:[o.material];
+     mats.forEach(function(m){
+      var mn=(m.name||'').toLowerCase();
+      if(/primary|left|right|back/.test(mn)){
+       if(m.color)m.color.set(0xffffff);
+       if(m.emissive)m.emissive.set(0x303030);
+       if(m.map)m.color.set(0xffffff);
+       m.needsUpdate=true;
+      }
+      m.side=T.DoubleSide;
+      if(m.map)m.map.anisotropy=Math.min(4,rd.capabilities.getMaxAnisotropy());
+     });
+    }
+   }
+  });
+  car.add(model);model.updateMatrixWorld(true);patrolLoaded=true;
+  toast('NISSAN PATROL Y60 loaded');
+ },undefined,function(err){console.error('Nissan Patrol GLB load failed',err);toast('Patrol model failed to load · check GLB file')});
+}
+loadPatrol();
 var TL=[],TB=-.85;
 [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function(p){
  part(TL,CY(.09,.12,5.4,6),p[0],TB+2.7,p[1],-p[1]*.05,0,p[0]*.05);
@@ -745,9 +773,37 @@ function loop(ts){
  if(queue.length){var it=queue.shift();rebuild(pool[it[0]],it[1],it[2],it[0])}
  xT-=dt;if(xT<=0){xT=.3;markExpl();checkPOI();checkOut()}
  car.position.set(px,0,pz);car.position.y=py;car.rotation.y=h;car.rotation.x=-pitch;car.rotation.z=roll;
+ /* PATROL_REAL_WHEEL_PHYSICS_V4: correct GLB axle, steering and suspension. */
+ if(patrolRig){
+  var avgTravel=0,rigW=patrolRig.wheels;
+  for(var ri=0;ri<rigW.length;ri++){
+   var rw=rigW[ri],idx=rw.index,groundIndex=rw.sampleIndex;
+   /* Terrain samples use +X,-X,+X,-X; GLB FR/FL/RR/RL are mirrored. */
+   var wheelPlane=py+(idx<2?WZ:-WZ)*pitch+((idx===0||idx===2)?-WX:WX)*roll;
+   var wanted=clamp(gH[groundIndex]-wheelPlane,-.38,.38);
+   /* Spring-damper response: independent travel follows each wheel's ground. */
+   var springRate=air?5:13;
+   rw.travel+=(wanted-rw.travel)*Math.min(1,dt*springRate);
+   rw.pivot.position.y=rw.baseY+rw.travel/rw.parentScaleY;
+   if(!photoOn)rw.spin+=fs*dt/.43;
+   /* Wheel axle is local Y. Opposite pivot handedness needs opposite spin signs.
+      Steering is applied in vehicle-up space before the wheel's imported pose. */
+   rw.qSpin.setFromAxisAngle(tmpWheelAxis,rw.spin*rw.axleSign);
+   var steerAngle=rw.front?-(car._st||0)*.55:0;
+   rw.qSteer.setFromAxisAngle(new T.Vector3(0,1,0),steerAngle);
+   rw.pivot.quaternion.copy(rw.qSteer).multiply(rw.baseQuaternion).multiply(rw.qSpin);
+   avgTravel+=rw.travel;
+  }
+  if(rigW.length){
+   /* Chassis follows average wheel compression with a damped, weighted response. */
+   var bodyTarget=patrolRig.baseModelY+(avgTravel/rigW.length)*.42;
+   patrolRig.model.position.y+=(bodyTarget-patrolRig.model.position.y)*Math.min(1,dt*8);
+  }
+ }
  for(var i=0;i<4;i++){
-  var wv=wheels[i],plane=py+wv.z*pitch+wv.x*roll,off=clamp(gH[i]-plane,-.3,.3);
-  wv.pv.position.y=WR+off;if(!photoOn)wv.sp.rotation.x+=fs*dt/WR;if(wv.front)wv.pv.rotation.y=-(car._st||0)*.5;
+  var wv=wheels[i];
+  if(wv){var plane=py+wv.z*pitch+wv.x*roll,off=clamp(gH[i]-plane,-.3,.3);
+   wv.pv.position.y=WR+off;if(!photoOn)wv.sp.rotation.x+=fs*dt/WR;if(wv.front)wv.pv.rotation.y=-(car._st||0)*.5;}
  }
  if(wAnch){wring.visible=true;wring.position.set(wAnch.x,H(wAnch.x,wAnch.z)+.35,wAnch.z);var ps=1+Math.sin(ts*.006)*.12;wring.scale.set(ps,ps,ps)}else wring.visible=false;
  if(winchOn&&wAnch){

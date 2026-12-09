@@ -1,0 +1,13 @@
+PIXLO OFFROAD — Nissan Patrol Y60 integration
+
+Files:
+- offroad.html: updated game page using the supplied Nissan Patrol Y60 GLB
+- nissan_patrol_y60.glb: supplied 3D model
+
+Model credit (CC BY 4.0):
+Nissan Patrol Y60 by Mihai Candrea (Sketchfab creator: romanian_guy_0069)
+https://sketchfab.com/3d-models/nissan-patrol-y60-2443ad8459e144edb02b063510b1a6be
+License: https://creativecommons.org/licenses/by/4.0/
+
+Keep both files in the same folder. The game loads the GLB from the relative path
+nissan_patrol_y60.glb. The Three.js r128 GLTFLoader is loaded from jsDelivr.

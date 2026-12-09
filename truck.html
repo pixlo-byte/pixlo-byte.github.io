@@ -1,0 +1,15 @@
+<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="margin:0;background:#15161a;overflow:hidden">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="truck_ref.js"></script>
+<script>
+const s=new THREE.Scene(),c=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,100);
+c.position.set(6,3.5,7);c.lookAt(0,1.2,0);
+const r=new THREE.WebGLRenderer({antialias:true});r.setSize(innerWidth,innerHeight);document.body.appendChild(r.domElement);
+s.add(new THREE.HemisphereLight(0xffffff,0x444455,.9));
+const d=new THREE.DirectionalLight(0xffe2b0,.9);d.position.set(5,8,4);s.add(d);
+const t=makePixloTruck();s.add(t);
+let x=0;addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='touch'){t.rotation.y+=(e.movementX||0)*.01}});
+let lx=0;addEventListener('touchstart',e=>lx=e.touches[0].clientX);
+addEventListener('touchmove',e=>{t.rotation.y+=(e.touches[0].clientX-lx)*.01;lx=e.touches[0].clientX});
+(function a(){requestAnimationFrame(a);r.render(s,c)})();
+</script>
