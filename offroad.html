@@ -60,7 +60,7 @@ body.pm #photo{display:flex}
 <div id="wprompt"></div>
 <div id="wheel"><svg id="wring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#ffb000" stroke-width="8"/><circle cx="50" cy="50" r="44" fill="none" stroke="#1a110a" stroke-width="2.5"/><path d="M50 50 L50 10 M50 50 L13 67 M50 50 L87 67" stroke="#ffb000" stroke-width="7" stroke-linecap="round"/><circle cx="50" cy="50" r="9" fill="#ffb000"/><rect x="46" y="3" width="8" height="12" rx="2" fill="#fff"/></svg></div>
 <div id="pedals"><div id="side"><button class="sb" id="wn" type="button">WINCH</button><button class="sb" id="rg" type="button">NORMAL</button><button class="sb" id="hb" type="button">HB</button><button class="sb" id="hn" type="button">📢</button></div><button class="pd" id="brk" type="button">BRAKE</button><button class="pd" id="gas" type="button">GAS</button></div>
-<div id="mapov"><canvas id="bigmap" width="340" height="340"></canvas><div class="mi">Tap the map to set a waypoint ⚑ · explored ground is shown</div><button class="tb" id="mapx" type="button">✕ Close</button></div>
+<div id="mapov"><canvas id="bigmap" width="340" height="340"></canvas><div class="mi">Tap map to set waypoint ⚑ · blue = river · timber bridges cross it</div><button class="tb" id="mapx" type="button">✕ Close</button></div>
 <div id="photo"><label>FOV <input type="range" id="fov" min="30" max="90" value="55"></label><label>Zoom <input type="range" id="pdist" min="4" max="22" value="9"></label><button class="tb" id="lk" type="button">☀ Look</button><button class="tb" id="cap" type="button">📸 Capture</button><button class="tb" id="phx" type="button">✕</button></div>
 <div id="start"><div><b>PIXLO OFFROAD</b><p>Tap to start · landscape mode</p></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="document.getElementById('err').style.display='flex'"></script>
@@ -160,10 +160,13 @@ function clockStr(){var hr=tod*24,hh=Math.floor(hr),mm=Math.floor((hr-hh)*60);re
 $('clk').addEventListener('click',function(){tod=(tod+3/24)%1;applyTod();toast('⏩ +3 hours')});
 
 
-/* ===== infinite terrain functions ===== */
+/* ===== infinite terrain + PIXLO_FOREST_RIVER_MAP_V1 ===== */
 function hash(ix,iz){var n=(Math.imul(ix,374761393)+Math.imul(iz,668265263))|0;n=Math.imul(n^(n>>>13),1274126177);n^=n>>>16;return(n&65535)/65535}
 function vn(x,z){var ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz,u=fx*fx*(3-2*fx),v=fz*fz*(3-2*fz),a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
 function cxz(z){return 26*Math.sin(z*.011)+12*Math.sin(z*.029+1.3)+5*Math.sin(z*.071+.4)}
+/* PIXLO_FOREST_RIVER_MAP_V1: a second winding landmark corridor, separate from the driving trail. */
+function riverX(z){return cxz(z)+25+5*Math.sin(z*.018+1.1)}
+function riverBridgeZ(z){return (Math.floor(z/(CS*5))*5*CS)+(CS*2.5)}
 function cxd(z){return 26*.011*Math.cos(z*.011)+12*.029*Math.cos(z*.029+1.3)+5*.071*Math.cos(z*.071+.4)}
 function baseH(z){return(vn(z*.004,7.3)-.5)*26+(vn(z*.011,3.1)-.5)*8}
 function mudV(x,z){return vn(x*.05+5.3,z*.05+9.1)}
@@ -174,12 +177,16 @@ function H(x,z){
  var rut=Math.exp(-Math.pow((d-2.4)/.65,2))*.17*tk;
  var wm=sm(.56,.7,vn(z*.015,11.7)),wh=Math.pow(Math.max(0,Math.sin(z*.9)),1.5)*.5*wm*tk;
  var md=d<7?sm(.7,.8,mudV(x,z))*.09*tk:0;
- return baseH(z)+hh+bm-rut+wh-md;
+ var riverD=Math.abs(x-riverX(z)),riverCut=(1-sm(3.2,6.2,riverD))*2.05;
+ var ground=baseH(z)+hh+bm-rut+wh-md-riverCut;
+ /* Periodic timber crossings are real drivable ground, not just decoration. */
+ if(Math.abs(z-riverBridgeZ(z))<2.55&&riverD<6.4)ground=baseH(z)+.92;
+ return ground;
 }
 function surf(x,z){var d=Math.abs(x-cxz(z));if(d>=7)return 1;return(d<6.4&&mudV(x,z)>.74)?2:0}
 
 /* ===== chunk pool (low-poly) ===== */
-var NSEG=low?18:28,VW=NSEG+1,VN=VW*VW,SPC=CS/NSEG,G2=VW+2,TPC=7,RPC=5,PPC=6;
+var NSEG=low?18:28,VW=NSEG+1,VN=VW*VW,SPC=CS/NSEG,G2=VW+2,TPC=low?6:11,RPC=low?4:6,PPC=6;
 var idxA=new Uint16Array(NSEG*NSEG*6),qi=0,a,b,s,k;
 for(a=0;a<NSEG;a++)for(b=0;b<NSEG;b++){var i0=a*VW+b;idxA[qi++]=i0;idxA[qi++]=i0+VW;idxA[qi++]=i0+1;idxA[qi++]=i0+1;idxA[qi++]=i0+VW;idxA[qi++]=i0+VW+1}
 var turfTex=(function(){
@@ -193,7 +200,15 @@ for(s=0;s<NSL;s++){
  var geo=new T.BufferGeometry(),pa=new Float32Array(VN*3),na=new Float32Array(VN*3),ca=new Float32Array(VN*3);
  geo.setAttribute('position',new T.BufferAttribute(pa,3));geo.setAttribute('normal',new T.BufferAttribute(na,3));geo.setAttribute('color',new T.BufferAttribute(ca,3));var ua=new Float32Array(VN*2);geo.setAttribute('uv',new T.BufferAttribute(ua,2));geo.setIndex(new T.BufferAttribute(idxA,1));
  var tm=new T.Mesh(geo,terrMat);tm.frustumCulled=false;sc.add(tm);
- pool.push({i:1e9,j:1e9,geo:geo,pa:pa,na:na,ca:ca,ua:ua,obs:[],q:0,poi:null,slot:s});
+ var rg=new T.BufferGeometry(),rpa=new Float32Array(19*3*3),ridx=[];
+ for(var rzI=0;rzI<18;rzI++)for(var rxI=0;rxI<2;rxI++){var ri0=rzI*3+rxI;ridx.push(ri0,ri0+3,ri0+1,ri0+1,ri0+3,ri0+4)}
+ rg.setAttribute('position',new T.BufferAttribute(rpa,3));rg.setIndex(ridx);
+ var riverMesh=new T.Mesh(rg,new T.MeshPhongMaterial({color:0x238db4,transparent:true,opacity:.82,shininess:85,specular:0x8bdcff,side:T.DoubleSide,depthWrite:false}));riverMesh.frustumCulled=false;sc.add(riverMesh);
+ var bridge=new T.Group(),wood=new T.MeshLambertMaterial({color:0x79502e}),railMat=new T.MeshLambertMaterial({color:0x4c3525});
+ for(var bp=0;bp<8;bp++){var plank=new T.Mesh(new T.BoxGeometry(1.48,.22,4.8),wood);plank.position.x=-5.2+bp*1.48;bridge.add(plank)}
+ for(var sideB=-1;sideB<=1;sideB+=2){var rail=new T.Mesh(new T.BoxGeometry(12.2,.22,.22),railMat);rail.position.set(0,.78,sideB*2.18);bridge.add(rail);for(var postB=0;postB<5;postB++){var post=new T.Mesh(new T.BoxGeometry(.2,1,.2),railMat);post.position.set(-5.4+postB*2.7,.42,sideB*2.18);bridge.add(post)}}
+ bridge.visible=false;sc.add(bridge);
+ pool.push({i:1e9,j:1e9,geo:geo,pa:pa,na:na,ca:ca,ua:ua,obs:[],q:0,poi:null,slot:s,river:riverMesh,riverPos:rpa,bridge:bridge});
 }
 
 /* ===== TALL GOLDEN GRASS TEXTURE ===== */
@@ -307,6 +322,11 @@ function rebuild(sl,ci,cj,slot){
   sl.ca[v*3]=cr*vr;sl.ca[v*3+1]=cg*vr;sl.ca[v*3+2]=cb*vr;
  }
  sl.geo.attributes.position.needsUpdate=true;sl.geo.attributes.normal.needsUpdate=true;sl.geo.attributes.color.needsUpdate=true;sl.geo.attributes.uv.needsUpdate=true;
+ /* Continuous blue river ribbon: same procedural curve in every recycled chunk. */
+ for(var rz=0;rz<=18;rz++){var wz=z0+rz*(CS/18),rx=riverX(wz);for(var rw=0;rw<3;rw++){var off=(rw-1)*2.65,xx=rx+off,yy=H(xx,wz)+.58,ri=(rz*3+rw)*3;if(Math.abs(wz-riverBridgeZ(wz))<3)yy-=2.0;sl.riverPos[ri]=xx;sl.riverPos[ri+1]=yy;sl.riverPos[ri+2]=wz}}
+ sl.river.geometry.attributes.position.needsUpdate=true;sl.river.geometry.computeVertexNormals();sl.river.geometry.computeBoundingSphere();
+ var bridgeAt=z0+CS*.5,showBridge=(Math.abs(bridgeAt-riverBridgeZ(bridgeAt))<.01);
+ sl.bridge.visible=showBridge;if(showBridge){sl.bridge.position.set(riverX(bridgeAt),baseH(bridgeAt)+.92,bridgeAt);sl.bridge.rotation.y=Math.atan2(5*.018*Math.cos(bridgeAt*.018+1.1)+cxd(bridgeAt),1);}
  sl.obs.length=0;
  var seed=(Math.imul(ci,73856093)^Math.imul(cj,19349663))|0;
  function rnd(){seed=(seed+0x6D2B79F5)|0;var t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}
@@ -629,7 +649,7 @@ function lockL(){try{var q=screen.orientation&&screen.orientation.lock&&screen.o
 var started=false;
 $('start').addEventListener('click',function(e){
  e.preventDefault();audio();this.style.display='none';started=true;goFull();lockL();setTimeout(lockL,400);setTimeout(function(){if(innerHeight>innerWidth)toast('Turn your phone sideways to play 📱↻')},1800);
- toast('Hold GAS · 4×4 mode for climbs · WINCH near a tree or rock<br>Find the orange beacons 🏕');
+ toast('Explore the forest · follow the blue river · cross timber bridges<br>4×4 for climbs · WINCH near trees and rocks 🏕');
 });
 ['pointerup','touchend'].forEach(function(ev){addEventListener(ev,function(){if(started&&fsTry<4&&!inFull())goFull()},true)});
 $('fsb').addEventListener('click',function(){if(inFull())exitFull();else goFull()});
@@ -649,6 +669,9 @@ function drawMap(c2,S,R){
   g.fillRect((wx-px+R)/(2*R)*S-cs/2,S-((wz-pz+R)/(2*R)*S)-cs/2,cs+.6,cs+.6);
  }
  function mp(x,z){return[(x-px+R)/(2*R)*S,S-((z-pz+R)/(2*R)*S)]}
+ /* Blue river line is drawn even before the nearby terrain has been explored. */
+ g.save();g.strokeStyle='rgba(55,174,220,.85)';g.lineWidth=Math.max(2,S/110);g.beginPath();
+ for(var rzM=-R;rzM<=R;rzM+=3){var mz=pz+rzM,mx=riverX(mz),qx=(mx-px+R)/(2*R)*S,qy=S-((mz-pz+R)/(2*R)*S);if(rzM===-R)g.moveTo(qx,qy);else g.lineTo(qx,qy)}g.stroke();g.restore();
  g.font=(S>200?'13':'9')+'px sans-serif';g.textAlign='center';g.textBaseline='middle';
  discList.forEach(function(p){var q=mp(p.x,p.z);if(q[0]>0&&q[0]<S&&q[1]>0&&q[1]<S){g.fillStyle='#7dff6a';g.fillText('★',q[0],q[1])}});
  pool.forEach(function(sl){if(sl.poi&&!disc[sl.poi.id]&&expl[ck(Math.floor(sl.poi.x/CELL),Math.floor(sl.poi.z/CELL))]){var q=mp(sl.poi.x,sl.poi.z);if(q[0]>0&&q[0]<S&&q[1]>0&&q[1]<S){g.fillStyle='#ffb000';g.fillText('?',q[0],q[1])}}});
