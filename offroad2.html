@@ -1,0 +1,72 @@
+<!doctype html><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1"><title>PIXLO OFFROAD 2</title>
+<style>body{margin:0;background:#000;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.b{position:fixed;background:#0009;color:#39e61f;border:2px solid #39e61f;border-radius:14px;font:700 14px sans-serif;display:flex;align-items:center;justify-content:center;z-index:2;touch-action:none}
+canvas.h{position:fixed;z-index:2;background:#0007;border:2px solid #39e61f;border-radius:50%;pointer-events:none}</style>
+<canvas id=mm class=h width=110 height=110 style="top:8px;left:8px"></canvas>
+<canvas id=dl class=h width=110 height=110 style="top:8px;right:8px"></canvas>
+<div id=vw class=b style="top:126px;right:84px;padding:6px 12px">VIEW</div>
+<div id=au class=b style="top:126px;right:8px;padding:6px 12px">AUTO</div>
+<div id=pz class=b style="top:126px;right:160px;padding:6px 12px">PAUSE</div>
+<div id=L class=b style="left:12px;bottom:20px;width:72px;height:72px;font-size:28px">&#9664;</div>
+<div id=R class=b style="left:96px;bottom:20px;width:72px;height:72px;font-size:28px">&#9654;</div>
+<div id=B class=b style="right:104px;bottom:20px;width:72px;height:72px">BRAKE</div>
+<div id=G class=b style="right:12px;bottom:20px;width:80px;height:110px">GAS</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="mapinf2.js?v=1"></script><script src="truck_ref.js?v=1"></script><script src="truck_detail.js?v=1"></script>
+<script>
+const q=location.search.includes('q=low'),$=i=>document.getElementById(i);
+const sz=+((location.search.match(/z=(-?\d+)/)||[0,150])[1]);
+const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.5,2000);
+const rn=new THREE.WebGLRenderer({antialias:!q});rn.setPixelRatio(q?1:Math.min(devicePixelRatio,1.5));rn.setSize(innerWidth,innerHeight);document.body.appendChild(rn.domElement);
+const M=buildPixloMap(sc,q);
+let tr;if(window.makePixloTruck)tr=makePixloTruck();else{tr=new THREE.Group();const b=new THREE.Mesh(new THREE.BoxGeometry(2,1.5,4.4),new THREE.MeshStandardMaterial({color:0xcc2222}));b.position.y=1;tr.add(b)}
+tr.rotation.order='YXZ';sc.add(tr);
+const DN=40,dp=new Float32Array(DN*3).fill(-1000),dlf=new Float32Array(DN).fill(1);let di=0;
+const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(dp,3));
+const dm=new THREE.Points(dg,new THREE.PointsMaterial({color:0xc99a6a,size:1.4,transparent:true,opacity:.5,depthWrite:false}));dm.frustumCulled=false;sc.add(dm);
+const K={};['L','R','G','B'].forEach(i=>{const e=$(i),on=()=>K[i]=1,off=()=>K[i]=0;e.onpointerdown=on;e.onpointerup=off;e.onpointercancel=off;e.onpointerleave=off});
+const wr=a=>Math.atan2(Math.sin(a),Math.cos(a)),cl=(a,l,u)=>Math.max(l,Math.min(u,a));
+let x=M.roadX(sz),z=sz,ang=Math.PI,v=0,ty=M.ground(x,z),ca=ang,yaw=0,view=0,auto=0,drag=0,lx=0,paused=0,fr=0;
+$('vw').onclick=()=>view=1-view;$('au').onclick=()=>{auto=1-auto;$('au').style.background=auto?'#39e61f55':'#0009'};
+$('pz').onclick=()=>{paused=1-paused;$('pz').textContent=paused?'PLAY':'PAUSE'};
+rn.domElement.onpointerdown=e=>{drag=1;lx=e.clientX};addEventListener('pointerup',()=>drag=0);
+addEventListener('pointermove',e=>{if(drag){yaw+=(e.clientX-lx)*.006;lx=e.clientX}});
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();rn.setSize(innerWidth,innerHeight)});
+const mc=$('mm').getContext('2d'),dc=$('dl').getContext('2d');
+function drawMap(){mc.clearRect(0,0,110,110);mc.strokeStyle='#d9a066';mc.lineWidth=4;mc.beginPath();
+const s=.28,sa=Math.sin(ang),ca2=Math.cos(ang);let first=1;
+for(let i=-90;i<=90;i+=6){const wz=z+i*1.5,wx=M.roadX(wz),dx=wx-x,dz=wz-z,f=dx*sa+dz*ca2,r=-dx*ca2+dz*sa;
+const px=55+r*s,py=55-f*s;if(first){mc.moveTo(px,py);first=0}else mc.lineTo(px,py)}
+mc.stroke();mc.fillStyle='#39e61f';mc.beginPath();mc.moveTo(55,47);mc.lineTo(50,61);mc.lineTo(60,61);mc.fill()}
+function drawDial(kmh){dc.clearRect(0,0,110,110);dc.lineWidth=7;dc.lineCap='round';
+dc.strokeStyle='#ffffff30';dc.beginPath();dc.arc(55,58,42,.75*Math.PI,2.25*Math.PI);dc.stroke();
+const k=Math.min(1,kmh/90);dc.strokeStyle=k>.8?'#ff4a1a':'#39e61f';dc.beginPath();dc.arc(55,58,42,.75*Math.PI,(.75+1.5*k)*Math.PI);dc.stroke();
+dc.fillStyle='#fff';dc.font='700 26px sans-serif';dc.textAlign='center';dc.fillText(kmh,55,62);dc.font='700 11px sans-serif';dc.fillText('KM/H',55,78)}
+M.update(x,z,1);
+let t0=performance.now();
+(function f(t){requestAnimationFrame(f);let dt=Math.min(.05,(t-t0)/1000);t0=t;if(paused)dt=0;
+if(dt>0){
+let g=K.G,b=K.B,st=(K.L?1:0)-(K.R?1:0);
+if(auto){const dir=Math.cos(ang)<0?-1:1,z2=z+dir*12;g=v<14;b=v>16;st=cl(wr(Math.atan2(M.roadX(z2)-x,z2-z)-ang)*2.5,-1,1)}
+if(g)v+=9*dt;if(b)v-=(v>0?16:6)*dt;if(!g&&!b)v-=v*.5*dt;v=cl(v,-5,24);
+ang+=st*dt*1.4*cl(v/5,-1,1);
+const fx=Math.sin(ang),fz=Math.cos(ang),dr=v>=0?1:-1,gc=M.ground(x,z);
+if((M.ground(x+fx*1.6*dr,z+fz*1.6*dr)-gc)/1.6>1)v=-dr*2;
+const p={x:x+fx*v*dt,z:z+fz*v*dt};
+if(M.collide(p,1.4))v*=1-Math.min(1,dt*6);
+x=p.x;z=p.z;
+const gy=M.ground(x,z);if(gy<M.waterY+.2)v-=v*1.5*dt;
+ty+=(gy-ty)*Math.min(1,dt*(gy>ty?20:8));
+const pt=-Math.atan2(M.ground(x+fx*2,z+fz*2)-M.ground(x-fx*2,z-fz*2),4);
+tr.position.set(x,ty,z);tr.rotation.y=ang;tr.rotation.x+=(pt-tr.rotation.x)*Math.min(1,dt*10);
+((tr.userData&&tr.userData.wheels)||[]).forEach(w=>w.rotation.x+=v*dt/.55);
+if(v>5&&gy>M.waterY+.3)for(let e=0;e<2;e++){const sd=e?.9:-.9,i3=di*3;dp[i3]=x-fx*2.3-Math.cos(ang)*sd;dp[i3+1]=ty+.3;dp[i3+2]=z-fz*2.3+Math.sin(ang)*sd;dlf[di]=0;di=(di+1)%DN}
+for(let i=0;i<DN;i++)if(dlf[i]<1){dlf[i]+=dt*1.2;dp[i*3+1]+=dt*1.5;if(dlf[i]>=1)dp[i*3+1]=-1000}
+dg.attributes.position.needsUpdate=true;
+M.update(x,z)}
+ca+=wr(ang-ca)*Math.min(1,dt*4);if(!drag)yaw*=1-Math.min(1,dt*2);
+const cd=view?20:10,a=ca+yaw,cx=x-Math.sin(a)*cd,cz=z-Math.cos(a)*cd;
+cam.position.set(cx,Math.max(ty+(view?8:4.5),M.h(cx,cz)+2),cz);cam.lookAt(x,ty+1.5,z);
+if(++fr%4==0){drawMap();drawDial(Math.round(Math.abs(v)*3.6))}
+rn.render(sc,cam)})(t0);
+</script>

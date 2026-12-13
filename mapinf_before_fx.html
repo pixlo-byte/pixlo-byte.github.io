@@ -1,0 +1,47 @@
+<!doctype html><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1"><title>PIXLO infinite</title>
+<style>body{margin:0;background:#000;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.b{position:fixed;background:#0009;color:#39e61f;border:2px solid #39e61f;border-radius:14px;font:700 14px sans-serif;display:flex;align-items:center;justify-content:center;z-index:2;touch-action:none}</style>
+<div id=sp class=b style="top:8px;left:8px;padding:6px 12px">0 KM/H</div>
+<div id=vw class=b style="top:8px;right:84px;padding:6px 12px">VIEW</div>
+<div id=au class=b style="top:8px;right:8px;padding:6px 12px">AUTO</div>
+<div id=L class=b style="left:12px;bottom:20px;width:72px;height:72px;font-size:28px">&#9664;</div>
+<div id=R class=b style="left:96px;bottom:20px;width:72px;height:72px;font-size:28px">&#9654;</div>
+<div id=B class=b style="right:104px;bottom:20px;width:72px;height:72px">BRAKE</div>
+<div id=G class=b style="right:12px;bottom:20px;width:80px;height:110px">GAS</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="mapinf.js"></script><script src="truck_ref.js"></script>
+<script>
+const q=location.search.includes('q=low'),$=i=>document.getElementById(i);
+const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.5,2000);
+const rn=new THREE.WebGLRenderer({antialias:!q});rn.setPixelRatio(q?1:Math.min(devicePixelRatio,1.5));rn.setSize(innerWidth,innerHeight);document.body.appendChild(rn.domElement);
+const M=buildPixloMap(sc,q);
+let tr;if(window.makePixloTruck)tr=makePixloTruck();else{tr=new THREE.Group();const b=new THREE.Mesh(new THREE.BoxGeometry(2,1.5,4.4),new THREE.MeshStandardMaterial({color:0xcc2222}));b.position.y=1;tr.add(b)}
+tr.rotation.order='YXZ';sc.add(tr);
+const K={};['L','R','G','B'].forEach(i=>{const e=$(i),on=()=>K[i]=1,off=()=>K[i]=0;e.onpointerdown=on;e.onpointerup=off;e.onpointercancel=off;e.onpointerleave=off});
+const wr=a=>Math.atan2(Math.sin(a),Math.cos(a)),cl=(a,l,u)=>Math.max(l,Math.min(u,a));
+let x=M.roadX(150),z=150,ang=Math.PI,v=0,ty=M.ground(x,z),ca=ang,yaw=0,view=0,auto=0,drag=0,lx=0;
+$('vw').onclick=()=>view=1-view;$('au').onclick=()=>{auto=1-auto;$('au').style.background=auto?'#39e61f55':'#0009'};
+rn.domElement.onpointerdown=e=>{drag=1;lx=e.clientX};addEventListener('pointerup',()=>drag=0);
+addEventListener('pointermove',e=>{if(drag){yaw+=(e.clientX-lx)*.006;lx=e.clientX}});
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();rn.setSize(innerWidth,innerHeight)});
+M.update(x,z,1);
+let t0=performance.now();
+(function f(t){requestAnimationFrame(f);const dt=Math.min(.05,(t-t0)/1000);t0=t;
+let g=K.G,b=K.B,st=(K.L?1:0)-(K.R?1:0);
+if(auto){const dir=Math.cos(ang)<0?-1:1,z2=z+dir*12;g=v<14;b=v>16;st=cl(wr(Math.atan2(M.roadX(z2)-x,z2-z)-ang)*2.5,-1,1)}
+if(g)v+=9*dt;if(b)v-=(v>0?16:6)*dt;if(!g&&!b)v-=v*.5*dt;v=cl(v,-5,24);
+ang+=st*dt*1.4*cl(v/5,-1,1);
+x+=Math.sin(ang)*v*dt;z+=Math.cos(ang)*v*dt;
+const k=Math.round(z/400);if(Math.abs(z-k*400)<19){const rx=M.roadX(z),l=x-rx;if(Math.abs(l)>3.3&&Math.abs(l)<4.2){x=rx+Math.sign(l)*3.3;v*=1-dt}}
+const gy=M.ground(x,z);if(gy<M.waterY+.2)v-=v*1.5*dt;
+ty+=(gy-ty)*Math.min(1,dt*(gy>ty?20:8));
+const fx=Math.sin(ang),fz=Math.cos(ang),p=-Math.atan2(M.ground(x+fx*2,z+fz*2)-M.ground(x-fx*2,z-fz*2),4);
+tr.position.set(x,ty,z);tr.rotation.y=ang;tr.rotation.x+=(p-tr.rotation.x)*Math.min(1,dt*10);
+((tr.userData&&tr.userData.wheels)||[]).forEach(w=>w.rotation.x+=v*dt/.55);
+M.update(x,z);
+ca+=wr(ang-ca)*Math.min(1,dt*4);if(!drag)yaw*=1-Math.min(1,dt*2);
+const cd=view?20:10,a=ca+yaw,cx=x-Math.sin(a)*cd,cz=z-Math.cos(a)*cd;
+cam.position.set(cx,Math.max(ty+(view?8:4.5),M.h(cx,cz)+2),cz);cam.lookAt(x,ty+1.5,z);
+$('sp').textContent=Math.round(Math.abs(v)*3.6)+' KM/H';
+rn.render(sc,cam)})(t0);
+</script>

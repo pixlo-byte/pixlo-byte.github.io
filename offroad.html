@@ -60,7 +60,7 @@ body.pm #photo{display:flex}
 <div id="wprompt"></div>
 <div id="wheel"><svg id="wring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#ffb000" stroke-width="8"/><circle cx="50" cy="50" r="44" fill="none" stroke="#1a110a" stroke-width="2.5"/><path d="M50 50 L50 10 M50 50 L13 67 M50 50 L87 67" stroke="#ffb000" stroke-width="7" stroke-linecap="round"/><circle cx="50" cy="50" r="9" fill="#ffb000"/><rect x="46" y="3" width="8" height="12" rx="2" fill="#fff"/></svg></div>
 <div id="pedals"><div id="side"><button class="sb" id="wn" type="button">WINCH</button><button class="sb" id="rg" type="button">NORMAL</button><button class="sb" id="hb" type="button">HB</button><button class="sb" id="hn" type="button">📢</button></div><button class="pd" id="brk" type="button">BRAKE</button><button class="pd" id="gas" type="button">GAS</button></div>
-<div id="mapov"><canvas id="bigmap" width="340" height="340"></canvas><div class="mi">Tap map to set waypoint ⚑ · blue = river · timber bridges cross it</div><button class="tb" id="mapx" type="button">✕ Close</button></div>
+<div id="mapov"><canvas id="bigmap" width="340" height="340"></canvas><div class="mi">Tap map to set waypoint ⚑ · blue = river · reinforced timber bridges cross it</div><button class="tb" id="mapx" type="button">✕ Close</button></div>
 <div id="photo"><label>FOV <input type="range" id="fov" min="30" max="90" value="55"></label><label>Zoom <input type="range" id="pdist" min="4" max="22" value="9"></label><button class="tb" id="lk" type="button">☀ Look</button><button class="tb" id="cap" type="button">📸 Capture</button><button class="tb" id="phx" type="button">✕</button></div>
 <div id="start"><div><b>PIXLO OFFROAD</b><p>Tap to start · landscape mode</p></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="document.getElementById('err').style.display='flex'"></script>
@@ -161,12 +161,13 @@ $('clk').addEventListener('click',function(){tod=(tod+3/24)%1;applyTod();toast('
 
 
 /* ===== infinite terrain + PIXLO_FOREST_RIVER_MAP_V1 ===== */
+/* PIXLO_BRIDGE_RIVER_PHYSICS_V2 */
 function hash(ix,iz){var n=(Math.imul(ix,374761393)+Math.imul(iz,668265263))|0;n=Math.imul(n^(n>>>13),1274126177);n^=n>>>16;return(n&65535)/65535}
 function vn(x,z){var ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz,u=fx*fx*(3-2*fx),v=fz*fz*(3-2*fz),a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
 function cxz(z){return 26*Math.sin(z*.011)+12*Math.sin(z*.029+1.3)+5*Math.sin(z*.071+.4)}
-/* PIXLO_FOREST_RIVER_MAP_V1: a second winding landmark corridor, separate from the driving trail. */
-function riverX(z){return cxz(z)+25+5*Math.sin(z*.018+1.1)}
-function riverBridgeZ(z){return (Math.floor(z/(CS*5))*5*CS)+(CS*2.5)}
+/* PIXLO_BRIDGE_RIVER_PHYSICS_V2: river crosses the trail; crossings repeat in the infinite world. */
+function riverZ(x,z){return 140+280*Math.round((z-140)/280)+2*Math.sin(x*.025)}
+function riverBridgeZ(z){var b=140+280*Math.round((z-140)/280);return b+2*Math.sin(cxz(b)*.025)}
 function cxd(z){return 26*.011*Math.cos(z*.011)+12*.029*Math.cos(z*.029+1.3)+5*.071*Math.cos(z*.071+.4)}
 function baseH(z){return(vn(z*.004,7.3)-.5)*26+(vn(z*.011,3.1)-.5)*8}
 function mudV(x,z){return vn(x*.05+5.3,z*.05+9.1)}
@@ -177,12 +178,11 @@ function H(x,z){
  var rut=Math.exp(-Math.pow((d-2.4)/.65,2))*.17*tk;
  var wm=sm(.56,.7,vn(z*.015,11.7)),wh=Math.pow(Math.max(0,Math.sin(z*.9)),1.5)*.5*wm*tk;
  var md=d<7?sm(.7,.8,mudV(x,z))*.09*tk:0;
- var riverD=Math.abs(x-riverX(z)),riverCut=(1-sm(3.2,6.2,riverD))*2.05;
- var ground=baseH(z)+hh+bm-rut+wh-md-riverCut;
- /* Periodic timber crossings are real drivable ground, not just decoration. */
- if(Math.abs(z-riverBridgeZ(z))<2.55&&riverD<6.4)ground=baseH(z)+.92;
- return ground;
+ var riverD=Math.abs(z-riverZ(x,z)),riverCut=(1-sm(4.4,8.2,riverD))*4.4;
+ return baseH(z)+hh+bm-rut+wh-md-riverCut;
 }
+function bridgeDeckY(z0){var x=cxz(z0);return (H(x,z0-10.5)+H(x,z0+10.5))*.5+.22}
+function driveH(x,z){var z0=riverBridgeZ(z),dx=Math.abs(x-cxz(z0)),dz=Math.abs(z-z0);if(dx<4.85&&dz<13.5){var deck=bridgeDeckY(z0),blend=sm(10,13.5,dz);return deck*(1-blend)+H(x,z)*blend}return H(x,z)}
 function surf(x,z){var d=Math.abs(x-cxz(z));if(d>=7)return 1;return(d<6.4&&mudV(x,z)>.74)?2:0}
 
 /* ===== chunk pool (low-poly) ===== */
@@ -204,9 +204,10 @@ for(s=0;s<NSL;s++){
  for(var rzI=0;rzI<18;rzI++)for(var rxI=0;rxI<2;rxI++){var ri0=rzI*3+rxI;ridx.push(ri0,ri0+3,ri0+1,ri0+1,ri0+3,ri0+4)}
  rg.setAttribute('position',new T.BufferAttribute(rpa,3));rg.setIndex(ridx);
  var riverMesh=new T.Mesh(rg,new T.MeshPhongMaterial({color:0x238db4,transparent:true,opacity:.82,shininess:85,specular:0x8bdcff,side:T.DoubleSide,depthWrite:false}));riverMesh.frustumCulled=false;sc.add(riverMesh);
- var bridge=new T.Group(),wood=new T.MeshLambertMaterial({color:0x79502e}),railMat=new T.MeshLambertMaterial({color:0x4c3525});
- for(var bp=0;bp<8;bp++){var plank=new T.Mesh(new T.BoxGeometry(1.48,.22,4.8),wood);plank.position.x=-5.2+bp*1.48;bridge.add(plank)}
- for(var sideB=-1;sideB<=1;sideB+=2){var rail=new T.Mesh(new T.BoxGeometry(12.2,.22,.22),railMat);rail.position.set(0,.78,sideB*2.18);bridge.add(rail);for(var postB=0;postB<5;postB++){var post=new T.Mesh(new T.BoxGeometry(.2,1,.2),railMat);post.position.set(-5.4+postB*2.7,.42,sideB*2.18);bridge.add(post)}}
+ var bridge=new T.Group(),wood=new T.MeshLambertMaterial({color:0x79502e}),deckWood=new T.MeshLambertMaterial({color:0xa97845}),railMat=new T.MeshLambertMaterial({color:0x4c3525}),ironMat=new T.MeshLambertMaterial({color:0x34383a});
+ for(var bp=0;bp<23;bp++){var plank=new T.Mesh(new T.BoxGeometry(9.4,.24,.9),deckWood);plank.position.z=-10.35+bp*.94;bridge.add(plank)}
+ var under=new T.Mesh(new T.BoxGeometry(8.9,.42,20),wood);under.position.y=-.32;bridge.add(under);
+ for(var sideB=-1;sideB<=1;sideB+=2){var rail=new T.Mesh(new T.BoxGeometry(.22,1.05,20.8),railMat);rail.position.set(sideB*4.62,.78,0);bridge.add(rail);var beam=new T.Mesh(new T.BoxGeometry(.3,.3,20),ironMat);beam.position.set(sideB*4.58,.16,0);bridge.add(beam);for(var postB=0;postB<6;postB++){var post=new T.Mesh(new T.BoxGeometry(.34,1.45,.34),wood);post.position.set(sideB*4.62,.78,-9.8+postB*3.92);bridge.add(post)}}
  bridge.visible=false;sc.add(bridge);
  pool.push({i:1e9,j:1e9,geo:geo,pa:pa,na:na,ca:ca,ua:ua,obs:[],q:0,poi:null,slot:s,river:riverMesh,riverPos:rpa,bridge:bridge});
 }
@@ -322,11 +323,12 @@ function rebuild(sl,ci,cj,slot){
   sl.ca[v*3]=cr*vr;sl.ca[v*3+1]=cg*vr;sl.ca[v*3+2]=cb*vr;
  }
  sl.geo.attributes.position.needsUpdate=true;sl.geo.attributes.normal.needsUpdate=true;sl.geo.attributes.color.needsUpdate=true;sl.geo.attributes.uv.needsUpdate=true;
- /* Continuous blue river ribbon: same procedural curve in every recycled chunk. */
- for(var rz=0;rz<=18;rz++){var wz=z0+rz*(CS/18),rx=riverX(wz);for(var rw=0;rw<3;rw++){var off=(rw-1)*2.65,xx=rx+off,yy=H(xx,wz)+.58,ri=(rz*3+rw)*3;if(Math.abs(wz-riverBridgeZ(wz))<3)yy-=2.0;sl.riverPos[ri]=xx;sl.riverPos[ri+1]=yy;sl.riverPos[ri+2]=wz}}
+ /* Blue water flows across the driving trail; only the owning Z chunk renders it. */
+ var riverCenter=riverBridgeZ(z0+CS*.5);sl.river.visible=(Math.floor(riverCenter/CS)===cj);
+ for(var rz=0;rz<=18;rz++){var wxRiver=x0+rz*(CS/18),zcRiver=riverZ(wxRiver,z0+CS*.5);for(var rw=0;rw<3;rw++){var wzRiver=zcRiver+(rw-1)*5.4,yyRiver=baseH(zcRiver)-2.15,ri=(rz*3+rw)*3;sl.riverPos[ri]=wxRiver;sl.riverPos[ri+1]=yyRiver;sl.riverPos[ri+2]=wzRiver}}
  sl.river.geometry.attributes.position.needsUpdate=true;sl.river.geometry.computeVertexNormals();sl.river.geometry.computeBoundingSphere();
- var bridgeAt=z0+CS*.5,showBridge=(Math.abs(bridgeAt-riverBridgeZ(bridgeAt))<.01);
- sl.bridge.visible=showBridge;if(showBridge){sl.bridge.position.set(riverX(bridgeAt),baseH(bridgeAt)+.92,bridgeAt);sl.bridge.rotation.y=Math.atan2(5*.018*Math.cos(bridgeAt*.018+1.1)+cxd(bridgeAt),1);}
+ var bridgeAt=z0+CS*.5,showBridge=(Math.abs(bridgeAt-riverBridgeZ(bridgeAt))<.01&&Math.floor(cxz(bridgeAt)/CS)===ci);
+ sl.bridge.visible=showBridge;if(showBridge){sl.bridge.position.set(cxz(bridgeAt),bridgeDeckY(bridgeAt),bridgeAt);sl.bridge.rotation.set(0,0,0);}
  sl.obs.length=0;
  var seed=(Math.imul(ci,73856093)^Math.imul(cj,19349663))|0;
  function rnd(){seed=(seed+0x6D2B79F5)|0;var t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}
@@ -649,7 +651,7 @@ function lockL(){try{var q=screen.orientation&&screen.orientation.lock&&screen.o
 var started=false;
 $('start').addEventListener('click',function(e){
  e.preventDefault();audio();this.style.display='none';started=true;goFull();lockL();setTimeout(lockL,400);setTimeout(function(){if(innerHeight>innerWidth)toast('Turn your phone sideways to play 📱↻')},1800);
- toast('Explore the forest · follow the blue river · cross timber bridges<br>4×4 for climbs · WINCH near trees and rocks 🏕');
+ toast('Explore the forest · follow the river · cross reinforced timber bridges<br>4×4 for climbs · WINCH near trees and rocks 🏕');
 });
 ['pointerup','touchend'].forEach(function(ev){addEventListener(ev,function(){if(started&&fsTry<4&&!inFull())goFull()},true)});
 $('fsb').addEventListener('click',function(){if(inFull())exitFull();else goFull()});
@@ -768,7 +770,7 @@ function step(dt){hdcOn=false;
   }
  }
  for(var w=0;w<4;w++){
-  var wx=px+GX[w]*Math.cos(h)+GZ[w]*Math.sin(h),wz=pz-GX[w]*Math.sin(h)+GZ[w]*Math.cos(h);gH[w]=H(wx,wz);
+  var wx=px+GX[w]*Math.cos(h)+GZ[w]*Math.sin(h),wz=pz-GX[w]*Math.sin(h)+GZ[w]*Math.cos(h);gH[w]=driveH(wx,wz);
  }
  var gF=(gH[0]+gH[1])/2,gB=(gH[2]+gH[3])/2,gLf=(gH[0]+gH[2])/2,gRt=(gH[1]+gH[3])/2;
  var gAvg=(gH[0]+gH[1]+gH[2]+gH[3])/4;sl_f=(gF-gB)/(2*WZ);sl_l=(gLf-gRt)/(2*WX);
@@ -814,8 +816,11 @@ function loop(ts){
    var wheelPlane=py+(idx<2?WZ:-WZ)*pitch+((idx===0||idx===2)?-WX:WX)*roll;
    var wanted=clamp(gH[groundIndex]-wheelPlane,-.38,.38);
    /* Spring-damper response: independent travel follows each wheel's ground. */
-   var springRate=air?5:13;
-   rw.travel+=(wanted-rw.travel)*Math.min(1,dt*springRate);
+   var springRate=air?4.5:17;
+   var springV=rw.velocity||0;
+   springV+=(wanted-rw.travel)*springRate*springRate*dt-springV*2*Math.sqrt(springRate)*dt;
+   rw.velocity=clamp(springV,-5.5,5.5);
+   rw.travel=clamp(rw.travel+rw.velocity*dt,-.48,.48);
    rw.pivot.position.y=rw.baseY+rw.travel/rw.parentScaleY;
    if(!photoOn)rw.spin+=fs*dt/.43;
    /* Wheel axle is local Y. Opposite pivot handedness needs opposite spin signs.
@@ -829,7 +834,7 @@ function loop(ts){
   if(rigW.length){
    /* Chassis follows average wheel compression with a damped, weighted response. */
    var bodyTarget=patrolRig.baseModelY+(avgTravel/rigW.length)*.42;
-   patrolRig.model.position.y+=(bodyTarget-patrolRig.model.position.y)*Math.min(1,dt*8);
+   patrolRig.model.position.y+=(bodyTarget-patrolRig.model.position.y)*Math.min(1,dt*6.5);
   }
  }
  for(var i=0;i<4;i++){
@@ -861,7 +866,7 @@ function loop(ts){
    cbY+=(py-cbY)*(1-Math.exp(-dt*4.5));
    var R=Math.hypot(dd,hh)+Math.abs(fs)*.03,el2=clamp(Math.atan2(hh,dd)+lookPitch,.06,1.3),yw=camYaw+lookYaw;
    var cx3=px-Math.sin(yw)*R*Math.cos(el2),cz3=pz-Math.cos(yw)*R*Math.cos(el2),cy3=cbY+R*Math.sin(el2);
-   var gc=H(cx3,cz3)+1.2;if(cy3<gc)cy3=gc;
+   var gc=driveH(cx3,cz3)+1.2;if(cy3<gc)cy3=gc;
    camP.set(cx3,cy3,cz3);
    cam.position.set(cx3+(Math.random()-.5)*sh*.3,cy3+(Math.random()-.5)*sh*.3,cz3+(Math.random()-.5)*sh*.3);
    var la=Math.min(1,Math.abs(lookYaw)*2);
